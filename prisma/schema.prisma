@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TipoInput {
+  AGREGAR
+  MODIFICAR
+  REEMPLAZAR
+  BLOQUEAR
+}
+
+enum TipoPieza {
+  POST
+  REEL
+  STORY
+  CAROUSEL
+}
+
+model Rubro {
+  idRubro  Int       @id @default(autoincrement()) @map("id_rubro")
+  rubro    String    @unique
+  clientes Cliente[]
+  temas    Tema[]
+
+  @@map("rubro")
+}
+
+model Cliente {
+  idCliente         Int                 @id @default(autoincrement()) @map("id_cliente")
+  idRubro           Int                 @map("id_rubro")
+  nombre            String
+  activo            Boolean             @default(true)
+  notasGenerales    String?             @map("notas_generales") @db.Text
+  notasEstrategicas String?             @map("notas_estrategicas") @db.Text
+  rubro             Rubro               @relation(fields: [idRubro], references: [idRubro], onDelete: Restrict)
+  lineamiento       LineamientoCliente?
+  planesComerciales PlanComercial[]
+  inputsManuales    InputManual[]
+
+  @@index([idRubro])
+  @@map("cliente")
+}
+
+model LineamientoCliente {
+  idLineamiento Int     @id @default(autoincrement()) @map("id_lineamiento")
+  idCliente     Int     @unique @map("id_cliente")
+  tono          String  @db.Text
+  temas         String  @db.Text
+  audiencia     String  @db.Text
+  aEvitar       String? @map("a_evitar") @db.Text
+  cliente       Cliente @relation(fields: [idCliente], references: [idCliente], onDelete: Cascade)
+
+  @@map("lineamiento_cliente")
+}
+
+model PlanComercial {
+  idPlanComercial Int                @id @default(autoincrement()) @map("id_plan_comercial")
+  idCliente       Int                @map("id_cliente")
+  cantidadPosts   Int                @map("cantidad_posts")
+  cantidadReels   Int                @map("cantidad_reels")
+  incluyePauta    Boolean            @default(false) @map("incluye_pauta")
+  costo           Decimal?           @db.Decimal(10, 2)
+  activo          Boolean            @default(true)
+  cliente         Cliente            @relation(fields: [idCliente], references: [idCliente], onDelete: Cascade)
+  periodos        PeriodoEditorial[]
+
+  @@index([idCliente])
+  @@map("plan_comercial")
+}
+
+model EstadoPeriodo {
+  idEstadoPeriodo Int                @id @default(autoincrement()) @map("id_estado_periodo")
+  estado          String             @unique
+  periodos        PeriodoEditorial[]
+
+  @@map("estado_periodo")
+}
+
+model PeriodoEditorial {
+  idPeriodo       Int              @id @default(autoincrement()) @map("id_periodo")
+  idPlanComercial Int              @map("id_plan_comercial")
+  fechaInicio     DateTime         @map("fecha_inicio") @db.Date
+  idEstadoPeriodo Int              @map("id_estado_periodo")
+  observaciones   String?          @db.Text
+  fechaGeneracion DateTime?        @map("fecha_generacion")
+  planComercial   PlanComercial    @relation(fields: [idPlanComercial], references: [idPlanComercial], onDelete: Cascade)
+  estadoPeriodo   EstadoPeriodo    @relation(fields: [idEstadoPeriodo], references: [idEstadoPeriodo], onDelete: Restrict)
+  inputsManuales  InputManual[]
+  piezas          PiezaContenido[]
+
+  @@unique([idPlanComercial, fechaInicio])
+  @@index([idEstadoPeriodo])
+  @@map("periodo_editorial")
+}
+
+model InputManual {
+  idInput    Int               @id @default(autoincrement()) @map("id_input")
+  idCliente  Int               @map("id_cliente")
+  idPeriodo  Int?              @map("id_periodo")
+  tipoInput  TipoInput         @map("tipo_input")
+  detalle    String            @db.Text
+  origen     String
+  fechaInput DateTime          @map("fecha_input") @db.Date
+  aplicado   Boolean           @default(false)
+  cliente    Cliente           @relation(fields: [idCliente], references: [idCliente], onDelete: Cascade)
+  periodo    PeriodoEditorial? @relation(fields: [idPeriodo], references: [idPeriodo], onDelete: SetNull)
+
+  @@index([idCliente])
+  @@index([idPeriodo])
+  @@map("input_manual")
+}
+
+model Tema {
+  idTema  Int              @id @default(autoincrement()) @map("id_tema")
+  idRubro Int?             @map("id_rubro")
+  tema    String
+  rubro   Rubro?           @relation(fields: [idRubro], references: [idRubro], onDelete: SetNull)
+  piezas  PiezaContenido[]
+
+  @@index([idRubro])
+  @@map("tema")
+}
+
+model EstadoPieza {
+  idEstadoPieza Int              @id @default(autoincrement()) @map("id_estado_pieza")
+  estado        String           @unique
+  piezas        PiezaContenido[]
+
+  @@map("estado_pieza")
+}
+
+model PiezaContenido {
+  idPieza              Int              @id @default(autoincrement()) @map("id_pieza")
+  idPeriodo            Int              @map("id_periodo")
+  idTema               Int?             @map("id_tema")
+  idEstadoPieza        Int              @map("id_estado_pieza")
+  tipoPieza            TipoPieza        @map("tipo_pieza")
+  tituloTrabajo        String           @map("titulo_trabajo")
+  briefIndicaciones    String?          @map("brief_indicaciones") @db.Text
+  draft                String?          @db.Text
+  caption              String?          @db.Text
+  historias            String?          @db.Text
+  ordenCalendario      Int?             @map("orden_calendario")
+  fechaPlanificada     DateTime?        @map("fecha_planificada") @db.Date
+  feedbackCliente      String?          @map("feedback_cliente") @db.Text
+  fechaFeedbackCliente DateTime?        @map("fecha_feedback_cliente") @db.Date
+  fechaPublicacion     DateTime?        @map("fecha_publicacion") @db.Date
+  resultadoPublicacion String?          @map("resultado_publicacion") @db.Text
+  notasInternas        String?          @map("notas_internas") @db.Text
+  periodo              PeriodoEditorial @relation(fields: [idPeriodo], references: [idPeriodo], onDelete: Cascade)
+  tema                 Tema?            @relation(fields: [idTema], references: [idTema], onDelete: SetNull)
+  estadoPieza          EstadoPieza      @relation(fields: [idEstadoPieza], references: [idEstadoPieza], onDelete: Restrict)
+
+  @@index([idPeriodo])
+  @@index([idTema])
+  @@index([idEstadoPieza])
+  @@map("pieza_contenido")
+}

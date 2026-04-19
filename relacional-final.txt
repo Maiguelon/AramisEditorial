@@ -1,0 +1,166 @@
+RELACIONAL FINAL MVP
+
+1) rubro
+- id_rubro PK
+- rubro varchar not null unique
+
+
+2) cliente
+- id_cliente PK
+- id_rubro FK -> rubro.id_rubro
+- nombre varchar not null
+- activo bool default true
+- notas_generales text null
+- notas_estrategicas text null
+
+
+3) lineamiento_cliente
+- id_lineamiento PK
+- id_cliente FK unique -> cliente.id_cliente
+- tono text not null
+- temas text not null
+- audiencia text not null
+- a_evitar text null
+
+Nota:
+- Relacion 1:1 con cliente.
+- Representa el set vigente de lineamientos del cliente.
+
+
+4) plan_comercial
+- id_plan_comercial PK
+- id_cliente FK -> cliente.id_cliente
+- cantidad_posts integer not null
+- cantidad_reels integer not null
+- incluye_pauta bool default false
+- costo decimal null
+- activo bool default true
+
+Nota:
+- Representa el acuerdo comercial relativamente estable con el cliente.
+
+
+5) estado_periodo
+- id_estado_periodo PK
+- estado varchar not null unique
+
+Ejemplos:
+- borrador
+- generado
+- en_revision
+- cerrado
+
+
+6) periodo_editorial
+- id_periodo PK
+- id_plan_comercial FK -> plan_comercial.id_plan_comercial
+- fecha_inicio date not null
+- id_estado_periodo FK -> estado_periodo.id_estado_periodo
+- observaciones text null
+- fecha_generacion timestamp null
+
+Restriccion sugerida:
+- unique(id_plan_comercial, fecha_inicio)
+
+Nota:
+- No guarda id_cliente para evitar inconsistencias.
+- El cliente del periodo se obtiene a traves de plan_comercial.
+
+
+7) input_manual
+- id_input PK
+- id_cliente FK -> cliente.id_cliente
+- id_periodo FK null -> periodo_editorial.id_periodo
+- tipo_input varchar not null
+- detalle text not null
+- origen varchar not null
+- fecha_input date not null
+- aplicado bool default false
+
+Nota:
+- id_periodo nullable porque puede existir un input antes de asignarse a un periodo concreto.
+- tipo_input sugiere categorizar el input al menos como: agregar, modificar, reemplazar, bloquear.
+
+
+8) tema
+- id_tema PK
+- id_rubro FK null -> rubro.id_rubro
+- tema varchar not null
+
+Nota:
+- Puede haber temas generales o asociados a un rubro.
+
+
+9) estado_pieza
+- id_estado_pieza PK
+- estado varchar not null unique
+
+Ejemplos:
+- draft
+- lista_interna
+- enviada_cliente
+- con_cambios
+- aprobada
+- publicada
+- descartada
+- reprogramada
+
+
+10) pieza_contenido
+- id_pieza PK
+- id_periodo FK -> periodo_editorial.id_periodo
+- id_tema FK null -> tema.id_tema
+- id_estado_pieza FK -> estado_pieza.id_estado_pieza
+- tipo_pieza varchar not null
+- titulo_trabajo varchar not null
+- brief_indicaciones text null
+- draft text null
+- caption text null
+- historias text null
+- orden_calendario integer null
+- fecha_planificada date null
+- feedback_cliente text null
+- fecha_feedback_cliente date null
+- fecha_publicacion date null
+- resultado_publicacion text null
+- notas_internas text null
+
+Nota:
+- tipo_pieza podria implementarse como enum: post, reel, story, carousel.
+- historias queda como campo simple en v1; mas adelante podria normalizarse.
+- orden_calendario representa el orden previsto de salida dentro del periodo.
+- draft, caption e historias quedan nullable para permitir que Planner cree el esqueleto y Writer/Story Adapter completen despues.
+
+
+RELACIONES
+
+- rubro 1:N cliente
+- rubro 1:N tema
+- cliente 1:1 lineamiento_cliente
+- cliente 1:N plan_comercial
+- cliente 1:N input_manual
+- plan_comercial 1:N periodo_editorial
+- periodo_editorial 1:N input_manual
+- periodo_editorial 1:N pieza_contenido
+- tema 1:N pieza_contenido
+- estado_periodo 1:N periodo_editorial
+- estado_pieza 1:N pieza_contenido
+
+
+DECISIONES DE V1
+
+- No usar tabla aprueba por ahora.
+- No usar tabla publicado por ahora.
+- No usar tabla pipeline_run por ahora.
+- No usar tabla score_validacion por ahora.
+- No separar caption en tabla propia.
+- No separar historias en tabla propia.
+- No crear una tabla separada de "plan del periodo" por ahora; el plan vigente surge del periodo_editorial y sus pieza_contenido.
+
+
+ARQUITECTURA DE ROLES V1
+
+- Orquestador: deterministico, sin LLM.
+- Planner: LLM, genera o replanifica el calendario del periodo.
+- Writer: LLM, escribe draft y caption.
+- Story Adapter / Formateador: LLM, adapta pieza a formato historias.

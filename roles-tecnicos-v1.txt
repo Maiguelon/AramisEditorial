@@ -1,0 +1,230 @@
+OVERVIEW DEL SISTEMA
+
+- Aramis Editorial MVP es un sistema interno para gestionar la operacion editorial de clientes de la agencia.
+- El sistema organiza clientes, planes comerciales, periodos editoriales, inputs manuales y piezas de contenido.
+- Sobre esa base, distintos roles automatizados ayudan a planificar el calendario, replanificar ante cambios, redactar piezas y adaptar contenido a historias.
+- La base y la logica deterministica viven en el backend; los LLM devuelven outputs estructurados que el sistema valida y persiste.
+
+
+ESPECIFICACIONES TECNICAS DE ROLES V1
+
+Principio general:
+- Los roles con LLM no escriben directo en la base.
+- Devuelven output estructurado.
+- El backend del proyecto valida y persiste en Postgres.
+- Para v1 conviene usar un solo proveedor LLM en runtime aunque mas adelante pueda abstraerse para OpenAI/Claude.
+
+
+1) ORQUESTADOR
+
+Tipo:
+- Deterministico, sin LLM.
+
+Responsabilidad:
+- Detectar cuando hay que generar un nuevo periodo.
+- Detectar inputs manuales pendientes.
+- Decidir si debe disparar Planner en modo initial_plan o replan.
+- Evitar corridas duplicadas para el mismo evento.
+
+Disparadores:
+- Inicio de un nuevo periodo editorial.
+- Alta de un input_manual pendiente.
+- Ejecucion manual desde panel interno.
+
+Input esperado:
+- event_type
+- id_periodo nullable
+- id_input nullable
+
+Que consulta:
+- periodo_editorial
+- input_manual
+- estado_periodo
+- plan_comercial
+- cliente
+
+Que hace:
+- Resuelve el id_periodo correcto antes de invocar al Planner.
+- Si el evento es un input, decide si corresponde al periodo actual o a uno futuro.
+- No usa LLM.
+
+Output:
+- Llamada interna a Planner con:
+  - mode = initial_plan | replan
+  - id_periodo
+  - id_input nullable
+
+Reglas:
+- No debe dejar que Planner "adivine" el periodo.
+- Debe ser idempotente.
+
+
+2) PLANNER
+
+Tipo:
+- LLM.
+
+Responsabilidad:
+- Crear el plan inicial del periodo.
+- Replanificar cuando entra un input manual.
+- Definir que piezas crear, modificar, reprogramar o descartar.
+
+Modos:
+- initial_plan
+- replan
+
+Input esperado:
+- mode
+- id_periodo
+- id_input nullable
+
+Que consulta:
+- periodo_editorial
+- plan_comercial
+- cliente
+- rubro
+- lineamiento_cliente
+- input_manual si aplica
+- piezas del periodo actual
+- piezas de los ultimos 4 meses del cliente
+
+Contexto clave:
+- notas_estrategicas del cliente
+- rubro del cliente
+- lineamientos vigentes
+- historial reciente para evitar repetir piezas casi iguales
+- regla de negocio: salvo instruccion en contrario, al menos una pieza debe apuntar a conversion
+
+Output estructurado sugerido:
+- summary text breve
+- operations[]
+
+Cada operacion puede ser:
+- create_piece
+- update_piece
+- mark_discarded
+- mark_rescheduled
+
+Campos sugeridos por operacion:
+- action
+- piece_id nullable
+- replacement_for_piece_id nullable
+- tipo_pieza
+- id_tema nullable
+- titulo_trabajo
+- brief_indicaciones
+- orden_calendario nullable
+- fecha_planificada nullable
+- reason
+
+Persistencia:
+- El backend aplica estas operaciones.
+- No se recomienda borrado duro de piezas.
+- Si una pieza sale del plan, conviene marcarla como descartada o reprogramada.
+
+Reglas:
+- No duplicar piezas si corre dos veces.
+- No tocar piezas ya aprobadas o publicadas salvo instruccion explicita del input.
+- En modo replan debe priorizar piezas no aprobadas.
+- Si el input indica reemplazo, Planner marca la anterior y crea una nueva.
+
+Nota:
+- El "plan del periodo" no vive en una tabla aparte por ahora.
+- Surge del conjunto de pieza_contenido del periodo.
+
+
+3) WRITER
+
+Tipo:
+- LLM.
+
+Responsabilidad:
+- Completar el draft de una pieza.
+- Completar el caption de una pieza.
+- Revisar contenido existente si fue llamado por un input de modificacion.
+
+Modos:
+- draft
+- caption
+- revise
+
+Input esperado:
+- mode
+- id_pieza
+- id_input nullable
+
+Que consulta:
+- pieza_contenido
+- periodo_editorial
+- plan_comercial
+- cliente
+- rubro
+- lineamiento_cliente
+- piezas similares previas del cliente
+- input_manual si aplica
+
+Output estructurado sugerido:
+Para mode = draft:
+- draft
+
+Para mode = caption:
+- caption
+
+Para mode = revise:
+- draft nullable
+- caption nullable
+- revision_summary
+
+Persistencia:
+- El backend actualiza la pieza con el contenido devuelto.
+
+Reglas:
+- Si draft ya existe y mode = caption, usa draft como contexto principal.
+- Si el input pide modificar una pieza existente, no crea otra pieza.
+- Si el input implicaba reemplazo total, eso ya debio resolverlo Planner antes.
+
+
+4) STORY ADAPTER / FORMATEADOR
+
+Tipo:
+- LLM.
+
+Responsabilidad:
+- Adaptar una pieza a formato historia.
+
+Modos:
+- single_piece
+- batch_period
+
+Input esperado:
+- mode
+- id_pieza nullable
+- id_periodo nullable
+
+Que consulta:
+- pieza_contenido
+- cliente
+- lineamiento_cliente
+
+Comportamiento:
+- En single_piece procesa una sola pieza.
+- En batch_period busca piezas del periodo con historias = null y las completa.
+
+Output estructurado sugerido:
+- historias
+
+Persistencia:
+- El backend actualiza el campo historias de la pieza.
+
+Reglas:
+- Debe reducir y adaptar el contenido al formato historia, no copiarlo linealmente.
+- Debe apoyarse sobre draft y caption si existen.
+
+
+5) DECISIONES DE IMPLEMENTACION V1
+
+- El backend de Next.js orquesta las llamadas y escribe en Postgres.
+- Prisma hace la persistencia.
+- Los LLM devuelven JSON o estructura tipada, no SQL ni instrucciones libres.
+- n8n podria incorporarse mas adelante si hiciera falta automatizacion externa, pero no es necesario para el primer corte.
+- Puede abstraerse proveedor LLM a futuro, pero conviene arrancar con uno solo para reducir complejidad operativa y de billing.

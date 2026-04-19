@@ -1,0 +1,174 @@
+import { prisma } from "@/server/shared";
+
+import type {
+  ClienteListItem,
+  CreateClienteInput,
+  LineamientoClienteInput,
+} from "./types";
+
+type ClienteWithRelations = {
+  idCliente: number;
+  nombre: string;
+  activo: boolean;
+  notasGenerales: string | null;
+  notasEstrategicas: string | null;
+  rubro: {
+    idRubro: number;
+    rubro: string;
+  };
+  lineamiento: {
+    idLineamiento: number;
+    tono: string;
+    temas: string;
+    audiencia: string;
+    aEvitar: string | null;
+  } | null;
+};
+
+export class ClienteValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClienteValidationError";
+  }
+}
+
+function readRequiredString(value: unknown, fieldName: string) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new ClienteValidationError(`El campo '${fieldName}' es obligatorio.`);
+  }
+
+  return value.trim();
+}
+
+function readOptionalString(value: unknown) {
+  if (value == null) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new ClienteValidationError("Se esperaba texto en un campo opcional.");
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readOptionalBoolean(value: unknown) {
+  if (value == null) {
+    return undefined;
+  }
+
+  if (typeof value !== "boolean") {
+    throw new ClienteValidationError("El campo 'activo' debe ser boolean.");
+  }
+
+  return value;
+}
+
+function parseLineamiento(raw: unknown): LineamientoClienteInput | undefined {
+  if (raw == null) {
+    return undefined;
+  }
+
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new ClienteValidationError("El campo 'lineamiento' debe ser un objeto.");
+  }
+
+  const lineamiento = raw as Record<string, unknown>;
+
+  return {
+    tono: readRequiredString(lineamiento.tono, "lineamiento.tono"),
+    temas: readRequiredString(lineamiento.temas, "lineamiento.temas"),
+    audiencia: readRequiredString(lineamiento.audiencia, "lineamiento.audiencia"),
+    aEvitar: readOptionalString(lineamiento.aEvitar),
+  };
+}
+
+export function parseCreateClienteInput(raw: unknown): CreateClienteInput {
+  if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
+    throw new ClienteValidationError("El body debe ser un objeto JSON.");
+  }
+
+  const input = raw as Record<string, unknown>;
+
+  return {
+    nombre: readRequiredString(input.nombre, "nombre"),
+    rubro: readRequiredString(input.rubro, "rubro"),
+    notasGenerales: readOptionalString(input.notasGenerales),
+    notasEstrategicas: readOptionalString(input.notasEstrategicas),
+    activo: readOptionalBoolean(input.activo),
+    lineamiento: parseLineamiento(input.lineamiento),
+  };
+}
+
+function toClienteListItem(cliente: ClienteWithRelations): ClienteListItem {
+  return {
+    idCliente: cliente.idCliente,
+    nombre: cliente.nombre,
+    activo: cliente.activo,
+    notasGenerales: cliente.notasGenerales,
+    notasEstrategicas: cliente.notasEstrategicas,
+    rubro: {
+      idRubro: cliente.rubro.idRubro,
+      rubro: cliente.rubro.rubro,
+    },
+    lineamiento: cliente.lineamiento
+      ? {
+          idLineamiento: cliente.lineamiento.idLineamiento,
+          tono: cliente.lineamiento.tono,
+          temas: cliente.lineamiento.temas,
+          audiencia: cliente.lineamiento.audiencia,
+          aEvitar: cliente.lineamiento.aEvitar,
+        }
+      : null,
+  };
+}
+
+export async function listClientes(): Promise<ClienteListItem[]> {
+  const clientes = await prisma.cliente.findMany({
+    include: {
+      rubro: true,
+      lineamiento: true,
+    },
+    orderBy: {
+      nombre: "asc",
+    },
+  });
+
+  return clientes.map((cliente) => toClienteListItem(cliente));
+}
+
+export async function createCliente(input: CreateClienteInput): Promise<ClienteListItem> {
+  const cliente = await prisma.cliente.create({
+    data: {
+      nombre: input.nombre,
+      activo: input.activo ?? true,
+      notasGenerales: input.notasGenerales,
+      notasEstrategicas: input.notasEstrategicas,
+      rubro: {
+        connectOrCreate: {
+          where: { rubro: input.rubro },
+          create: { rubro: input.rubro },
+        },
+      },
+      ...(input.lineamiento
+        ? {
+            lineamiento: {
+              create: {
+                tono: input.lineamiento.tono,
+                temas: input.lineamiento.temas,
+                audiencia: input.lineamiento.audiencia,
+                aEvitar: input.lineamiento.aEvitar,
+              },
+            },
+          }
+        : {}),
+    },
+    include: {
+      rubro: true,
+      lineamiento: true,
+    },
+  });
+
+  return toClienteListItem(cliente);
+}
