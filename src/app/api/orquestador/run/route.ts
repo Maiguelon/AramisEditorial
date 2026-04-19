@@ -4,6 +4,7 @@ import {
   runOrquestador,
   OrquestadorContractError,
 } from "@/server/modules/orquestador";
+import { PlannerProviderError } from "@/server/modules/planner";
 
 function parsePlannerProvider(value: unknown) {
   if (value == null) {
@@ -35,6 +36,10 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof OrquestadorContractError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    if (error instanceof PlannerProviderError) {
+      return NextResponse.json({ error: error.message }, { status: 502 });
     }
 
     console.error("Error running orquestador", error);

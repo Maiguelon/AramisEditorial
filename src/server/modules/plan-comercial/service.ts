@@ -159,23 +159,39 @@ export async function createPlanComercial(
 ): Promise<PlanComercialListItem> {
   await assertClienteExists(input.idCliente);
 
-  const plan = await prisma.planComercial.create({
-    data: {
-      idCliente: input.idCliente,
-      cantidadPosts: input.cantidadPosts,
-      cantidadReels: input.cantidadReels,
-      incluyePauta: input.incluyePauta ?? false,
-      costo: input.costo,
-      activo: input.activo ?? true,
-    },
-    include: {
-      cliente: {
-        select: {
-          idCliente: true,
-          nombre: true,
+  const plan = await prisma.$transaction(async (tx) => {
+    const nextActivo = input.activo ?? true;
+
+    if (nextActivo) {
+      await tx.planComercial.updateMany({
+        where: {
+          idCliente: input.idCliente,
+          activo: true,
+        },
+        data: {
+          activo: false,
+        },
+      });
+    }
+
+    return tx.planComercial.create({
+      data: {
+        idCliente: input.idCliente,
+        cantidadPosts: input.cantidadPosts,
+        cantidadReels: input.cantidadReels,
+        incluyePauta: input.incluyePauta ?? false,
+        costo: input.costo,
+        activo: nextActivo,
+      },
+      include: {
+        cliente: {
+          select: {
+            idCliente: true,
+            nombre: true,
+          },
         },
       },
-    },
+    });
   });
 
   return toPlanComercialListItem(plan);

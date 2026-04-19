@@ -1,4 +1,8 @@
-import { getOpenAIClient, OpenAIConfigurationError } from "@/lib/openai";
+import {
+  getOpenAIClient,
+  normalizeOpenAIError,
+  OpenAIConfigurationError,
+} from "@/lib/openai";
 import { prisma } from "@/server/shared";
 
 import type {
@@ -463,31 +467,39 @@ async function runSingleStoryAdapterWithOpenAI(
     throw error;
   }
 
-  const response = await client.responses.create({
-    model: readStoryAdapterModel(),
-    reasoning: {
-      effort: readStoryAdapterReasoningEffort(),
-    },
-    max_output_tokens: 1800,
-    input: [
-      {
-        role: "developer",
-        content: buildStoryAdapterDeveloperInstructions(),
+  let response;
+
+  try {
+    response = await client.responses.create({
+      model: readStoryAdapterModel(),
+      reasoning: {
+        effort: readStoryAdapterReasoningEffort(),
       },
-      {
-        role: "user",
-        content: JSON.stringify(payload, null, 2),
+      max_output_tokens: 1800,
+      input: [
+        {
+          role: "developer",
+          content: buildStoryAdapterDeveloperInstructions(),
+        },
+        {
+          role: "user",
+          content: JSON.stringify(payload, null, 2),
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: "story_adapter_result",
+          strict: true,
+          schema: buildStoryAdapterResponseSchema(),
+        },
       },
-    ],
-    text: {
-      format: {
-        type: "json_schema",
-        name: "story_adapter_result",
-        strict: true,
-        schema: buildStoryAdapterResponseSchema(),
-      },
-    },
-  });
+    });
+  } catch (error) {
+    throw new StoryAdapterProviderError(
+      normalizeOpenAIError(error, "Story Adapter"),
+    );
+  }
 
   if (response.error) {
     throw new StoryAdapterProviderError(response.error.message);

@@ -1,4 +1,8 @@
-import { getOpenAIClient, OpenAIConfigurationError } from "@/lib/openai";
+import {
+  getOpenAIClient,
+  normalizeOpenAIError,
+  OpenAIConfigurationError,
+} from "@/lib/openai";
 import { prisma } from "@/server/shared";
 
 import type {
@@ -725,31 +729,37 @@ export async function runWriterWithOpenAI(
     throw error;
   }
 
-  const response = await client.responses.create({
-    model: readWriterModel(),
-    reasoning: {
-      effort: readWriterReasoningEffort(),
-    },
-    max_output_tokens: 2500,
-    input: [
-      {
-        role: "developer",
-        content: buildWriterDeveloperInstructions(normalizedInput),
+  let response;
+
+  try {
+    response = await client.responses.create({
+      model: readWriterModel(),
+      reasoning: {
+        effort: readWriterReasoningEffort(),
       },
-      {
-        role: "user",
-        content: JSON.stringify(payload, null, 2),
+      max_output_tokens: 2500,
+      input: [
+        {
+          role: "developer",
+          content: buildWriterDeveloperInstructions(normalizedInput),
+        },
+        {
+          role: "user",
+          content: JSON.stringify(payload, null, 2),
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: `writer_result_${normalizedInput.mode}`,
+          strict: true,
+          schema: buildWriterResponseSchema(normalizedInput.mode),
+        },
       },
-    ],
-    text: {
-      format: {
-        type: "json_schema",
-        name: `writer_result_${normalizedInput.mode}`,
-        strict: true,
-        schema: buildWriterResponseSchema(normalizedInput.mode),
-      },
-    },
-  });
+    });
+  } catch (error) {
+    throw new WriterProviderError(normalizeOpenAIError(error, "Writer"));
+  }
 
   if (response.error) {
     throw new WriterProviderError(response.error.message);

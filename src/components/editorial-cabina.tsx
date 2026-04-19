@@ -2,19 +2,20 @@
 
 import { useDeferredValue, useState } from "react";
 
-import type { ClienteListItem } from "@/server/modules/cliente";
+import { AppTabs } from "@/components/app-tabs";
 import type { InputManualListItem } from "@/server/modules/input-manual";
 import type { PeriodoEditorialListItem } from "@/server/modules/periodo-editorial";
-import type { PiezaContenidoListItem } from "@/server/modules/pieza-contenido";
-import type { PlanComercialListItem } from "@/server/modules/plan-comercial";
+import type {
+  PendingPiezaTaskItem,
+  PiezaContenidoListItem,
+} from "@/server/modules/pieza-contenido";
 
 type EditorialCabinaProps = {
-  clientes: ClienteListItem[];
-  planes: PlanComercialListItem[];
   periodos: PeriodoEditorialListItem[];
   inputs: InputManualListItem[];
   initialPiezas: PiezaContenidoListItem[];
   initialPeriodoId: number | null;
+  pendingTasks: PendingPiezaTaskItem[];
 };
 
 type ActionOutcome = {
@@ -61,12 +62,11 @@ function summarizePayload(payload: unknown) {
 }
 
 export function EditorialCabina({
-  clientes,
-  planes,
   periodos,
   inputs,
   initialPiezas,
   initialPeriodoId,
+  pendingTasks,
 }: EditorialCabinaProps) {
   const [selectedPeriodoId, setSelectedPeriodoId] = useState<number | null>(
     initialPeriodoId,
@@ -113,6 +113,21 @@ export function EditorialCabina({
 
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionOutcome, setActionOutcome] = useState<ActionOutcome | null>(null);
+  const [pendingTasksState, setPendingTasksState] =
+    useState<PendingPiezaTaskItem[]>(pendingTasks);
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(
+    pendingTasks[0]?.idPieza ?? null,
+  );
+  const selectedTask =
+    pendingTasksState.find((task) => task.idPieza === selectedTaskId) ?? null;
+  const [taskForm, setTaskForm] = useState(() => ({
+    tituloTrabajo: pendingTasks[0]?.tituloTrabajo ?? "",
+    briefIndicaciones: pendingTasks[0]?.briefIndicaciones ?? "",
+    draft: pendingTasks[0]?.draft ?? "",
+    caption: pendingTasks[0]?.caption ?? "",
+    historias: pendingTasks[0]?.historias ?? "",
+    notasInternas: pendingTasks[0]?.notasInternas ?? "",
+  }));
 
   const filteredPiezas = piezas.filter((pieza) => {
     if (!deferredSearch.trim()) {
@@ -164,6 +179,38 @@ export function EditorialCabina({
   async function refreshInputs() {
     const nextInputs = await fetchJson<InputManualListItem[]>("/api/inputs-manuales");
     setInputsState(nextInputs);
+  }
+
+  async function refreshPendingTasks() {
+    const nextTasks = await fetchJson<PendingPiezaTaskItem[]>(
+      "/api/piezas-contenido/pendientes",
+    );
+    setPendingTasksState(nextTasks);
+
+    if (nextTasks.length === 0) {
+      setSelectedTaskId(null);
+      setTaskForm({
+        tituloTrabajo: "",
+        briefIndicaciones: "",
+        draft: "",
+        caption: "",
+        historias: "",
+        notasInternas: "",
+      });
+      return;
+    }
+
+    const nextSelectedTask =
+      nextTasks.find((task) => task.idPieza === selectedTaskId) ?? nextTasks[0];
+    setSelectedTaskId(nextSelectedTask.idPieza);
+    setTaskForm({
+      tituloTrabajo: nextSelectedTask.tituloTrabajo,
+      briefIndicaciones: nextSelectedTask.briefIndicaciones ?? "",
+      draft: nextSelectedTask.draft ?? "",
+      caption: nextSelectedTask.caption ?? "",
+      historias: nextSelectedTask.historias ?? "",
+      notasInternas: nextSelectedTask.notasInternas ?? "",
+    });
   }
 
   async function refreshPieces(periodId: number | null) {
@@ -220,7 +267,11 @@ export function EditorialCabina({
         detail: summarizePayload(body.data),
         tone: "success",
       });
-      await Promise.all([refreshInputs(), refreshPieces(selectedPeriodoId)]);
+      await Promise.all([
+        refreshInputs(),
+        refreshPieces(selectedPeriodoId),
+        refreshPendingTasks(),
+      ]);
     } catch (error) {
       setActionOutcome({
         title: `${title} fallo`,
@@ -233,16 +284,89 @@ export function EditorialCabina({
     }
   }
 
+  function handleSelectTask(task: PendingPiezaTaskItem) {
+    setSelectedTaskId(task.idPieza);
+    setTaskForm({
+      tituloTrabajo: task.tituloTrabajo,
+      briefIndicaciones: task.briefIndicaciones ?? "",
+      draft: task.draft ?? "",
+      caption: task.caption ?? "",
+      historias: task.historias ?? "",
+      notasInternas: task.notasInternas ?? "",
+    });
+  }
+
+  async function savePendingTask(nextEstado?: "draft" | "lista_interna") {
+    if (!selectedTask) {
+      return;
+    }
+
+    const isApproval = nextEstado === "lista_interna";
+    setActionBusy(isApproval ? "task-approve" : "task-save");
+    setActionOutcome(null);
+
+    const payload = {
+      tituloTrabajo: taskForm.tituloTrabajo,
+      briefIndicaciones: taskForm.briefIndicaciones || null,
+      draft: taskForm.draft || null,
+      caption: taskForm.caption || null,
+      historias: taskForm.historias || null,
+      notasInternas: taskForm.notasInternas || null,
+      ...(nextEstado ? { estado: nextEstado } : {}),
+    };
+
+    try {
+      const response = await fetch(`/api/piezas-contenido/${selectedTask.idPieza}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      const body = (await response.json()) as {
+        data?: PendingPiezaTaskItem;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(body.error ?? "No se pudo actualizar la tarea pendiente.");
+      }
+
+      await refreshPendingTasks();
+
+      if (selectedPeriodoId === selectedTask.periodo.idPeriodo) {
+        await refreshPieces(selectedPeriodoId);
+      }
+
+      setActionOutcome({
+        title: isApproval ? "Tarea aprobada internamente" : "Tarea guardada",
+        detail: summarizePayload(body.data),
+        tone: "success",
+      });
+    } catch (error) {
+      setActionOutcome({
+        title: isApproval ? "Aprobacion fallo" : "Guardado fallo",
+        detail:
+          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+        tone: "danger",
+      });
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
   return (
     <main className="cabina-shell">
+      <AppTabs />
+
       <section className="hero-grid">
         <div className="hero-card hero-main">
           <p className="eyebrow">Aramis Editorial MVP</p>
           <h1>Cabina editorial para correr el motor sin humo ni magia negra.</h1>
           <p className="hero-copy">
-            Tu backend ya mueve períodos, inputs, piezas y roles. Esta pantalla
-            lo convierte en una cabina interna usable para operar, probar y
-            mostrar el flujo completo del MVP.
+            Tu backend ya mueve periodos, inputs, piezas y roles. Esta pantalla lo
+            convierte en una cabina interna usable para operar, probar y mostrar el
+            flujo completo del MVP.
           </p>
           <div className="hero-tags">
             <span>Monolito modular</span>
@@ -252,36 +376,145 @@ export function EditorialCabina({
         </div>
 
         <div className="hero-card hero-side">
-          <p className="eyebrow">Estado del día</p>
-          <div className="status-stack">
-            <div>
-              <strong>{clientes.length}</strong>
-              <span>clientes activos en cabina</span>
-            </div>
-            <div>
-              <strong>{periodos.length}</strong>
-              <span>períodos editoriales visibles</span>
-            </div>
-            <div>
-              <strong>{pendingInputs.length}</strong>
-              <span>inputs manuales pendientes</span>
-            </div>
-            <div>
-              <strong>{piezas.length}</strong>
-              <span>piezas del período seleccionado</span>
-            </div>
-          </div>
-          <div className="quota-note">
-            <span className="quota-pulse" />
-            <div>
-              <strong>OpenAI puede quedar en pausa.</strong>
-              <p>
-                La UI ya contempla modo preview y `stub`, así que podés operar
-                mientras se destraba la cuota.
-              </p>
-            </div>
+          <p className="eyebrow">Tareas pendientes</p>
+          <div className="task-list">
+            {pendingTasksState.map((task) => (
+              <button
+                key={task.idPieza}
+                type="button"
+                className={`task-item${
+                  selectedTaskId === task.idPieza ? " task-item-selected" : ""
+                }`}
+                onClick={() => handleSelectTask(task)}
+              >
+                <strong>{task.tituloTrabajo}</strong>
+                <span>
+                  {task.cliente.nombre} · {formatDate(task.periodo.fechaInicio)}
+                </span>
+              </button>
+            ))}
+            {pendingTasksState.length === 0 ? (
+              <div className="empty-state compact-empty">
+                <strong>No hay tareas pendientes.</strong>
+                <p>Lo generado y revisable ya quedo ordenado por ahora.</p>
+              </div>
+            ) : null}
           </div>
         </div>
+      </section>
+
+      <section className="panel pending-workspace">
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">Revision interna</p>
+            <h2>Tarea en curso</h2>
+          </div>
+          {selectedTask ? (
+            <span className="toolbar-meta">
+              {selectedTask.cliente.nombre} · {formatDate(selectedTask.periodo.fechaInicio)}
+            </span>
+          ) : null}
+        </div>
+        {selectedTask ? (
+          <div className="pending-editor-grid">
+            <div className="field-grid">
+              <input
+                className="field"
+                type="text"
+                value={taskForm.tituloTrabajo}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    tituloTrabajo: event.target.value,
+                  }))
+                }
+                placeholder="Titulo de trabajo"
+              />
+              <textarea
+                className="field field-textarea"
+                value={taskForm.briefIndicaciones}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    briefIndicaciones: event.target.value,
+                  }))
+                }
+                placeholder="Brief / indicaciones"
+              />
+              <textarea
+                className="field field-textarea"
+                value={taskForm.draft}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    draft: event.target.value,
+                  }))
+                }
+                placeholder="Draft"
+              />
+            </div>
+            <div className="field-grid">
+              <textarea
+                className="field field-textarea"
+                value={taskForm.caption}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    caption: event.target.value,
+                  }))
+                }
+                placeholder="Caption"
+              />
+              <textarea
+                className="field field-textarea"
+                value={taskForm.historias}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    historias: event.target.value,
+                  }))
+                }
+                placeholder="Historias"
+              />
+              <textarea
+                className="field field-textarea"
+                value={taskForm.notasInternas}
+                onChange={(event) =>
+                  setTaskForm((current) => ({
+                    ...current,
+                    notasInternas: event.target.value,
+                  }))
+                }
+                placeholder="Notas internas"
+              />
+            </div>
+            <div className="pending-editor-actions">
+              <button
+                className="action-button secondary-action"
+                type="button"
+                disabled={actionBusy === "task-save" || actionBusy === "task-approve"}
+                onClick={() => void savePendingTask()}
+              >
+                {actionBusy === "task-save" ? "Guardando..." : "Guardar iteracion"}
+              </button>
+              <button
+                className="action-button"
+                type="button"
+                disabled={actionBusy === "task-save" || actionBusy === "task-approve"}
+                onClick={() => void savePendingTask("lista_interna")}
+              >
+                {actionBusy === "task-approve"
+                  ? "Aprobando..."
+                  : "Dar visto bueno"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="empty-state">
+            <strong>No hay tarea seleccionada.</strong>
+            <p>Cuando haya piezas pendientes de revisión, aparecerán aquí.</p>
+          </div>
+        )}
       </section>
 
       <section className="dashboard-grid">
@@ -289,7 +522,7 @@ export function EditorialCabina({
           <div className="panel-head">
             <div>
               <p className="eyebrow">Radar editorial</p>
-              <h2>Períodos y piezas</h2>
+              <h2>Periodos y piezas</h2>
             </div>
             <select
               className="field"
@@ -329,7 +562,7 @@ export function EditorialCabina({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Filtrar por título, tema o estado"
+              placeholder="Filtrar por titulo, tema o estado"
             />
             <span className="toolbar-meta">
               {piecesLoading ? "cargando piezas..." : `${filteredPiezas.length} visibles`}
@@ -349,9 +582,9 @@ export function EditorialCabina({
                 <div className="piece-meta">
                   <span>Tema: {pieza.tema?.tema ?? "sin tema"}</span>
                   <span>Orden: {pieza.ordenCalendario ?? "-"}</span>
-                  <span>Draft: {pieza.draft ? "sí" : "no"}</span>
-                  <span>Caption: {pieza.caption ? "sí" : "no"}</span>
-                  <span>Stories: {pieza.historias ? "sí" : "no"}</span>
+                  <span>Draft: {pieza.draft ? "si" : "no"}</span>
+                  <span>Caption: {pieza.caption ? "si" : "no"}</span>
+                  <span>Stories: {pieza.historias ? "si" : "no"}</span>
                 </div>
               </article>
             ))}
@@ -359,7 +592,7 @@ export function EditorialCabina({
             {filteredPiezas.length === 0 ? (
               <div className="empty-state">
                 <strong>No hay piezas para mostrar.</strong>
-                <p>Probá otro período o aflojá el filtro.</p>
+                <p>Prueba otro periodo o afloja el filtro.</p>
               </div>
             ) : null}
           </div>
@@ -377,7 +610,7 @@ export function EditorialCabina({
             <section className="action-card">
               <div className="action-card-head">
                 <h3>Planner</h3>
-                <span>plan del período</span>
+                <span>plan del periodo</span>
               </div>
               <div className="field-grid">
                 <select
@@ -703,9 +936,7 @@ export function EditorialCabina({
                       selectedPeriodoId != null
                         ? { idPeriodo: selectedPeriodoId }
                         : {}),
-                      ...(orquestadorInputId !== ""
-                        ? { idInput: orquestadorInputId }
-                        : {}),
+                      ...(orquestadorInputId !== "" ? { idInput: orquestadorInputId } : {}),
                     },
                   )
                 }
@@ -715,43 +946,6 @@ export function EditorialCabina({
                   : "Correr Orquestador"}
               </button>
             </section>
-          </div>
-        </div>
-
-        <div className="panel panel-clients">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">Base comercial</p>
-              <h2>Clientes y planes</h2>
-            </div>
-          </div>
-          <div className="client-grid">
-            {clientes.map((cliente) => {
-              const plan = planes.find(
-                (currentPlan) => currentPlan.cliente.idCliente === cliente.idCliente,
-              );
-
-              return (
-                <article key={cliente.idCliente} className="client-card">
-                  <div className="client-topline">
-                    <span className="pill pill-muted">{cliente.rubro.rubro}</span>
-                    <span className="pill pill-active">
-                      {cliente.activo ? "activo" : "inactivo"}
-                    </span>
-                  </div>
-                  <h3>{cliente.nombre}</h3>
-                  <p>{truncate(cliente.notasEstrategicas ?? cliente.notasGenerales, 130)}</p>
-                  <div className="client-meta">
-                    <span>
-                      Plan: {plan ? `${plan.cantidadPosts} posts / ${plan.cantidadReels} reels` : "sin plan"}
-                    </span>
-                    <span>
-                      Tono: {truncate(cliente.lineamiento?.tono, 48)}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
           </div>
         </div>
 
@@ -776,7 +970,7 @@ export function EditorialCabina({
                 <div className="piece-meta">
                   <span>Origen: {input.origen}</span>
                   <span>
-                    Período:{" "}
+                    Periodo:{" "}
                     {input.periodo ? formatDate(input.periodo.fechaInicio) : "sin asignar"}
                   </span>
                 </div>
@@ -786,7 +980,7 @@ export function EditorialCabina({
             {pendingInputs.length === 0 ? (
               <div className="empty-state">
                 <strong>No hay inputs pendientes.</strong>
-                <p>La cola manual está limpia por ahora.</p>
+                <p>La cola manual esta limpia por ahora.</p>
               </div>
             ) : null}
           </div>
@@ -796,7 +990,7 @@ export function EditorialCabina({
       {actionOutcome ? (
         <aside className={`console-console tone-${actionOutcome.tone}`}>
           <div className="console-head">
-            <p className="eyebrow">Última acción</p>
+            <p className="eyebrow">Ultima accion</p>
             <strong>{actionOutcome.title}</strong>
           </div>
           <pre>{actionOutcome.detail}</pre>

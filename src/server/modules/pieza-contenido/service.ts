@@ -2,9 +2,12 @@ import { TipoPieza as PrismaTipoPieza } from "@/generated/prisma/client";
 import { prisma } from "@/server/shared";
 
 import type {
+  CreatePiezaContenidoInput,
   ListPiezasContenidoFilters,
+  PendingPiezaTaskItem,
   PiezaContenidoListItem,
   PiezaContenidoTipo,
+  UpdatePiezaContenidoInput,
 } from "./types";
 
 type PiezaContenidoWithRelations = {
@@ -32,11 +35,44 @@ type PiezaContenidoWithRelations = {
   } | null;
 };
 
+type PendingPiezaWithRelations = {
+  idPieza: number;
+  tipoPieza: PrismaTipoPieza;
+  tituloTrabajo: string;
+  briefIndicaciones: string | null;
+  draft: string | null;
+  caption: string | null;
+  historias: string | null;
+  notasInternas: string | null;
+  fechaPlanificada: Date | null;
+  estadoPieza: {
+    idEstadoPieza: number;
+    estado: string;
+  };
+  periodo: {
+    idPeriodo: number;
+    fechaInicio: Date;
+    planComercial: {
+      cliente: {
+        idCliente: number;
+        nombre: string;
+      };
+    };
+  };
+};
+
 const prismaToApiTipoPieza: Record<PrismaTipoPieza, PiezaContenidoTipo> = {
   [PrismaTipoPieza.POST]: "post",
   [PrismaTipoPieza.REEL]: "reel",
   [PrismaTipoPieza.STORY]: "story",
   [PrismaTipoPieza.CAROUSEL]: "carousel",
+};
+
+const apiToPrismaTipoPieza: Record<PiezaContenidoTipo, PrismaTipoPieza> = {
+  post: PrismaTipoPieza.POST,
+  reel: PrismaTipoPieza.REEL,
+  story: PrismaTipoPieza.STORY,
+  carousel: PrismaTipoPieza.CAROUSEL,
 };
 
 export class PiezaContenidoValidationError extends Error {
@@ -48,6 +84,117 @@ export class PiezaContenidoValidationError extends Error {
 
 function toOptionalIsoString(value: Date | null) {
   return value ? value.toISOString() : null;
+}
+
+function readRequiredPositiveInt(value: unknown, fieldName: string) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser un entero positivo.`,
+    );
+  }
+
+  return value;
+}
+
+function readRequiredString(value: unknown, fieldName: string) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new PiezaContenidoValidationError(`El campo '${fieldName}' es obligatorio.`);
+  }
+
+  return value.trim();
+}
+
+function readOptionalString(value: unknown, fieldName: string) {
+  if (value == null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser texto.`,
+    );
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readOptionalEditableString(value: unknown, fieldName: string) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return readOptionalString(value, fieldName);
+}
+
+function readOptionalPositiveInt(value: unknown, fieldName: string) {
+  if (value == null) {
+    return null;
+  }
+
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser un entero positivo o null.`,
+    );
+  }
+
+  return value;
+}
+
+function readOptionalDate(value: unknown, fieldName: string) {
+  if (value == null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser una fecha ISO o null.`,
+    );
+  }
+
+  const parsed = new Date(value);
+
+  if (Number.isNaN(parsed.getTime())) {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser una fecha valida.`,
+    );
+  }
+
+  return new Date(
+    Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()),
+  );
+}
+
+function parseTipoPieza(value: unknown, fieldName: string): PiezaContenidoTipo {
+  if (
+    value !== "post" &&
+    value !== "reel" &&
+    value !== "story" &&
+    value !== "carousel"
+  ) {
+    throw new PiezaContenidoValidationError(
+      `El campo '${fieldName}' debe ser 'post', 'reel', 'story' o 'carousel'.`,
+    );
+  }
+
+  return value;
+}
+
+function parseEditableEstado(
+  value: unknown,
+  fieldName: string,
+): UpdatePiezaContenidoInput["estado"] {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (value === "draft" || value === "lista_interna" || value === "con_cambios") {
+    return value;
+  }
+
+  throw new PiezaContenidoValidationError(
+    `El campo '${fieldName}' debe ser 'draft', 'lista_interna' o 'con_cambios'.`,
+  );
 }
 
 function toPiezaContenidoListItem(
@@ -81,6 +228,34 @@ function toPiezaContenidoListItem(
   };
 }
 
+function toPendingPiezaTaskItem(
+  pieza: PendingPiezaWithRelations,
+): PendingPiezaTaskItem {
+  return {
+    idPieza: pieza.idPieza,
+    tipoPieza: prismaToApiTipoPieza[pieza.tipoPieza],
+    tituloTrabajo: pieza.tituloTrabajo,
+    briefIndicaciones: pieza.briefIndicaciones,
+    draft: pieza.draft,
+    caption: pieza.caption,
+    historias: pieza.historias,
+    notasInternas: pieza.notasInternas,
+    fechaPlanificada: toOptionalIsoString(pieza.fechaPlanificada),
+    estado: {
+      idEstadoPieza: pieza.estadoPieza.idEstadoPieza,
+      estado: pieza.estadoPieza.estado,
+    },
+    periodo: {
+      idPeriodo: pieza.periodo.idPeriodo,
+      fechaInicio: pieza.periodo.fechaInicio.toISOString(),
+    },
+    cliente: {
+      idCliente: pieza.periodo.planComercial.cliente.idCliente,
+      nombre: pieza.periodo.planComercial.cliente.nombre,
+    },
+  };
+}
+
 export function parseListPiezasContenidoFilters(
   rawIdPeriodo: string | null,
 ): ListPiezasContenidoFilters {
@@ -101,6 +276,86 @@ export function parseListPiezasContenidoFilters(
   return { idPeriodo };
 }
 
+export function parseCreatePiezaContenidoInput(
+  raw: unknown,
+): CreatePiezaContenidoInput {
+  if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
+    throw new PiezaContenidoValidationError("El body debe ser un objeto JSON.");
+  }
+
+  const input = raw as Record<string, unknown>;
+
+  return {
+    idPeriodo: readRequiredPositiveInt(input.idPeriodo, "idPeriodo"),
+    tipoPieza: parseTipoPieza(input.tipoPieza, "tipoPieza"),
+    tituloTrabajo: readRequiredString(input.tituloTrabajo, "tituloTrabajo"),
+    briefIndicaciones: readOptionalString(
+      input.briefIndicaciones,
+      "briefIndicaciones",
+    ),
+    draft: readOptionalString(input.draft, "draft"),
+    caption: readOptionalString(input.caption, "caption"),
+    historias: readOptionalString(input.historias, "historias"),
+    ordenCalendario: readOptionalPositiveInt(
+      input.ordenCalendario,
+      "ordenCalendario",
+    ),
+    fechaPlanificada: input.fechaPlanificada as string | null | undefined,
+    notasInternas: readOptionalString(input.notasInternas, "notasInternas"),
+  };
+}
+
+export function parseUpdatePiezaContenidoInput(
+  raw: unknown,
+): UpdatePiezaContenidoInput {
+  if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
+    throw new PiezaContenidoValidationError("El body debe ser un objeto JSON.");
+  }
+
+  const input = raw as Record<string, unknown>;
+  const parsed: UpdatePiezaContenidoInput = {
+    ...(input.tituloTrabajo !== undefined
+      ? { tituloTrabajo: readRequiredString(input.tituloTrabajo, "tituloTrabajo") }
+      : {}),
+    ...(input.briefIndicaciones !== undefined
+      ? {
+          briefIndicaciones: readOptionalEditableString(
+            input.briefIndicaciones,
+            "briefIndicaciones",
+          ),
+        }
+      : {}),
+    ...(input.draft !== undefined
+      ? { draft: readOptionalEditableString(input.draft, "draft") }
+      : {}),
+    ...(input.caption !== undefined
+      ? { caption: readOptionalEditableString(input.caption, "caption") }
+      : {}),
+    ...(input.historias !== undefined
+      ? { historias: readOptionalEditableString(input.historias, "historias") }
+      : {}),
+    ...(input.notasInternas !== undefined
+      ? {
+          notasInternas: readOptionalEditableString(
+            input.notasInternas,
+            "notasInternas",
+          ),
+        }
+      : {}),
+    ...(input.estado !== undefined
+      ? { estado: parseEditableEstado(input.estado, "estado") }
+      : {}),
+  };
+
+  if (Object.keys(parsed).length === 0) {
+    throw new PiezaContenidoValidationError(
+      "Debes enviar al menos un campo editable para actualizar la pieza.",
+    );
+  }
+
+  return parsed;
+}
+
 async function assertPeriodoExists(idPeriodo: number) {
   const periodo = await prisma.periodoEditorial.findUnique({
     where: { idPeriodo },
@@ -111,6 +366,17 @@ async function assertPeriodoExists(idPeriodo: number) {
     throw new PiezaContenidoValidationError(
       "El periodo editorial indicado no existe.",
     );
+  }
+}
+
+async function assertPiezaExists(idPieza: number) {
+  const pieza = await prisma.piezaContenido.findUnique({
+    where: { idPieza },
+    select: { idPieza: true },
+  });
+
+  if (!pieza) {
+    throw new PiezaContenidoValidationError("La pieza indicada no existe.");
   }
 }
 
@@ -145,4 +411,201 @@ export async function listPiezasContenidoByPeriodo(
   });
 
   return piezas.map((pieza) => toPiezaContenidoListItem(pieza));
+}
+
+export async function listPendingPiezasForReview(): Promise<PendingPiezaTaskItem[]> {
+  const piezas = await prisma.piezaContenido.findMany({
+    where: {
+      estadoPieza: {
+        estado: {
+          in: ["draft", "con_cambios"],
+        },
+      },
+    },
+    include: {
+      estadoPieza: {
+        select: {
+          idEstadoPieza: true,
+          estado: true,
+        },
+      },
+      periodo: {
+        select: {
+          idPeriodo: true,
+          fechaInicio: true,
+          planComercial: {
+            select: {
+              cliente: {
+                select: {
+                  idCliente: true,
+                  nombre: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [
+      { periodo: { fechaInicio: "desc" } },
+      { ordenCalendario: "asc" },
+      { idPieza: "asc" },
+    ],
+  });
+
+  return piezas.map((pieza) => toPendingPiezaTaskItem(pieza));
+}
+
+async function findDraftStateId() {
+  const estado = await prisma.estadoPieza.findUnique({
+    where: {
+      estado: "draft",
+    },
+    select: {
+      idEstadoPieza: true,
+    },
+  });
+
+  if (!estado) {
+    throw new PiezaContenidoValidationError(
+      "No existe el estado base 'draft' para crear piezas.",
+    );
+  }
+
+  return estado.idEstadoPieza;
+}
+
+async function findEstadoPiezaId(estado: NonNullable<UpdatePiezaContenidoInput["estado"]>) {
+  const row = await prisma.estadoPieza.findUnique({
+    where: {
+      estado,
+    },
+    select: {
+      idEstadoPieza: true,
+    },
+  });
+
+  if (!row) {
+    throw new PiezaContenidoValidationError(
+      `No existe el estado base '${estado}' para actualizar piezas.`,
+    );
+  }
+
+  return row.idEstadoPieza;
+}
+
+async function resolveNextOrder(idPeriodo: number) {
+  const result = await prisma.piezaContenido.aggregate({
+    where: {
+      idPeriodo,
+    },
+    _max: {
+      ordenCalendario: true,
+    },
+  });
+
+  return (result._max.ordenCalendario ?? 0) + 1;
+}
+
+export async function createPiezaContenido(
+  input: CreatePiezaContenidoInput,
+): Promise<PiezaContenidoListItem> {
+  await assertPeriodoExists(input.idPeriodo);
+  const draftStateId = await findDraftStateId();
+  const nextOrder =
+    input.ordenCalendario == null
+      ? await resolveNextOrder(input.idPeriodo)
+      : input.ordenCalendario;
+
+  const pieza = await prisma.piezaContenido.create({
+    data: {
+      idPeriodo: input.idPeriodo,
+      idEstadoPieza: draftStateId,
+      tipoPieza: apiToPrismaTipoPieza[input.tipoPieza],
+      tituloTrabajo: input.tituloTrabajo,
+      briefIndicaciones: input.briefIndicaciones ?? null,
+      draft: input.draft ?? null,
+      caption: input.caption ?? null,
+      historias: input.historias ?? null,
+      ordenCalendario: nextOrder,
+      fechaPlanificada: readOptionalDate(
+        input.fechaPlanificada,
+        "fechaPlanificada",
+      ),
+      notasInternas: input.notasInternas ?? null,
+    },
+    include: {
+      estadoPieza: {
+        select: {
+          idEstadoPieza: true,
+          estado: true,
+        },
+      },
+      tema: {
+        select: {
+          idTema: true,
+          tema: true,
+        },
+      },
+    },
+  });
+
+  return toPiezaContenidoListItem(pieza);
+}
+
+export async function updatePiezaContenido(
+  idPieza: number,
+  input: UpdatePiezaContenidoInput,
+): Promise<PendingPiezaTaskItem> {
+  await assertPiezaExists(idPieza);
+
+  const idEstadoPieza =
+    input.estado === undefined ? undefined : await findEstadoPiezaId(input.estado);
+
+  const pieza = await prisma.piezaContenido.update({
+    where: {
+      idPieza,
+    },
+    data: {
+      ...(input.tituloTrabajo !== undefined
+        ? { tituloTrabajo: input.tituloTrabajo }
+        : {}),
+      ...(input.briefIndicaciones !== undefined
+        ? { briefIndicaciones: input.briefIndicaciones }
+        : {}),
+      ...(input.draft !== undefined ? { draft: input.draft } : {}),
+      ...(input.caption !== undefined ? { caption: input.caption } : {}),
+      ...(input.historias !== undefined ? { historias: input.historias } : {}),
+      ...(input.notasInternas !== undefined
+        ? { notasInternas: input.notasInternas }
+        : {}),
+      ...(idEstadoPieza !== undefined ? { idEstadoPieza } : {}),
+    },
+    include: {
+      estadoPieza: {
+        select: {
+          idEstadoPieza: true,
+          estado: true,
+        },
+      },
+      periodo: {
+        select: {
+          idPeriodo: true,
+          fechaInicio: true,
+          planComercial: {
+            select: {
+              cliente: {
+                select: {
+                  idCliente: true,
+                  nombre: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return toPendingPiezaTaskItem(pieza);
 }

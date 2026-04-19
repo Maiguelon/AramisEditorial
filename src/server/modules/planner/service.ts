@@ -1,5 +1,9 @@
 import { TipoPieza as PrismaTipoPieza } from "@/generated/prisma/client";
-import { getOpenAIClient, OpenAIConfigurationError } from "@/lib/openai";
+import {
+  getOpenAIClient,
+  normalizeOpenAIError,
+  OpenAIConfigurationError,
+} from "@/lib/openai";
 import { prisma } from "@/server/shared";
 
 import type {
@@ -1120,32 +1124,38 @@ export async function runPlannerWithOpenAI(
     throw error;
   }
 
-  const response = await client.responses.create({
-    model: readPlannerModel(),
-    reasoning: {
-      effort: readPlannerReasoningEffort(),
-    },
-    temperature: 0.2,
-    max_output_tokens: 3000,
-    input: [
-      {
-        role: "developer",
-        content: buildPlannerDeveloperInstructions(normalizedInput),
+  let response;
+
+  try {
+    response = await client.responses.create({
+      model: readPlannerModel(),
+      reasoning: {
+        effort: readPlannerReasoningEffort(),
       },
-      {
-        role: "user",
-        content: JSON.stringify(payload, null, 2),
+      temperature: 0.2,
+      max_output_tokens: 3000,
+      input: [
+        {
+          role: "developer",
+          content: buildPlannerDeveloperInstructions(normalizedInput),
+        },
+        {
+          role: "user",
+          content: JSON.stringify(payload, null, 2),
+        },
+      ],
+      text: {
+        format: {
+          type: "json_schema",
+          name: "planner_result",
+          strict: true,
+          schema: buildPlannerResponseSchema(),
+        },
       },
-    ],
-    text: {
-      format: {
-        type: "json_schema",
-        name: "planner_result",
-        strict: true,
-        schema: buildPlannerResponseSchema(),
-      },
-    },
-  });
+    });
+  } catch (error) {
+    throw new PlannerProviderError(normalizeOpenAIError(error, "Planner"));
+  }
 
   if (response.error) {
     throw new PlannerProviderError(response.error.message);

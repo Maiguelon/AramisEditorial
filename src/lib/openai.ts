@@ -11,6 +11,12 @@ export class OpenAIConfigurationError extends Error {
   }
 }
 
+type OpenAIErrorShape = {
+  status?: number;
+  code?: string | null;
+  message?: string;
+};
+
 function readOpenAIApiKey() {
   const apiKey = process.env.OPENAI_API_KEY;
 
@@ -33,4 +39,39 @@ export function getOpenAIClient() {
   }
 
   return globalThis.__openai__;
+}
+
+export function normalizeOpenAIError(
+  error: unknown,
+  roleLabel: string,
+) {
+  const openAIError =
+    typeof error === "object" && error != null
+      ? (error as OpenAIErrorShape)
+      : null;
+  const status = openAIError?.status;
+  const code = openAIError?.code?.toLowerCase() ?? null;
+  const rawMessage = openAIError?.message?.trim();
+
+  if (status === 429 || code === "insufficient_quota") {
+    return `${roleLabel}: OpenAI no pudo responder por cuota o limite de billing (429 / insufficient_quota). Usa provider='stub' mientras se destraba la cuenta.`;
+  }
+
+  if (status === 401) {
+    return `${roleLabel}: OpenAI rechazo la autenticacion. Revisar OPENAI_API_KEY.`;
+  }
+
+  if (status === 403) {
+    return `${roleLabel}: OpenAI rechazo el acceso del proyecto o la organizacion. Revisar permisos y billing.`;
+  }
+
+  if (status === 400 && rawMessage) {
+    return `${roleLabel}: OpenAI rechazo la solicitud. ${rawMessage}`;
+  }
+
+  if (rawMessage) {
+    return `${roleLabel}: ${rawMessage}`;
+  }
+
+  return `${roleLabel}: fallo la llamada al proveedor OpenAI.`;
 }

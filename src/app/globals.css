@@ -54,10 +54,50 @@ textarea {
   font: inherit;
 }
 
+textarea {
+  resize: vertical;
+}
+
 .cabina-shell {
   width: min(1480px, calc(100vw - 40px));
   margin: 0 auto;
   padding: 32px 0 48px;
+}
+
+.app-tabs {
+  display: inline-flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 251, 247, 0.78);
+  box-shadow: var(--shadow);
+}
+
+.app-tab {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-weight: 700;
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.app-tab:hover {
+  transform: translateY(-1px);
+  color: var(--text);
+}
+
+.app-tab-active {
+  background: linear-gradient(180deg, var(--accent), var(--accent-deep));
+  color: #fff8f3;
 }
 
 .hero-grid {
@@ -199,6 +239,13 @@ textarea {
   gap: 20px;
 }
 
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
 .panel {
   padding: 22px;
 }
@@ -247,6 +294,11 @@ textarea {
   padding: 0 14px;
 }
 
+.field-textarea {
+  min-height: 108px;
+  padding: 12px 14px;
+}
+
 .toolbar {
   display: flex;
   gap: 12px;
@@ -261,6 +313,62 @@ textarea {
 .toolbar-meta {
   color: var(--text-faint);
   font-size: 0.86rem;
+}
+
+.task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.task-item {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 251, 247, 0.88);
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.task-item:hover {
+  transform: translateY(-1px);
+  border-color: rgba(184, 79, 49, 0.24);
+}
+
+.task-item strong {
+  font-size: 0.95rem;
+}
+
+.task-item span {
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+
+.task-item-selected {
+  background: rgba(184, 79, 49, 0.1);
+  border-color: rgba(184, 79, 49, 0.26);
+}
+
+.compact-empty {
+  padding: 14px 16px;
+}
+
+.subtle-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 251, 247, 0.82);
+  font-weight: 700;
 }
 
 .period-badge {
@@ -292,9 +400,27 @@ textarea {
 .piece-list,
 .action-stack,
 .client-grid,
-.input-list {
+.input-list,
+.stack-list {
   display: grid;
   gap: 14px;
+}
+
+.pending-workspace {
+  margin-bottom: 20px;
+}
+
+.pending-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pending-editor-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
 }
 
 .piece-card,
@@ -313,6 +439,28 @@ textarea {
   margin-top: 8px;
   color: var(--text-soft);
   line-height: 1.55;
+}
+
+.client-card-button {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.client-card-button:hover {
+  transform: translateY(-1px);
+  border-color: rgba(70, 106, 92, 0.24);
+}
+
+.client-card-selected {
+  border-color: rgba(70, 106, 92, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(70, 106, 92, 0.2);
+  background: rgba(245, 252, 248, 0.94);
 }
 
 .piece-topline,
@@ -357,6 +505,53 @@ textarea {
   font-size: 0.83rem;
 }
 
+.client-form-card {
+  margin-bottom: 14px;
+}
+
+.client-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.client-form-grid .toggle,
+.client-form-grid .action-button,
+.client-form-grid .field-textarea {
+  grid-column: 1 / -1;
+}
+
+.plan-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plan-form-grid .toggle,
+.plan-form-grid .action-button {
+  grid-column: 1 / -1;
+}
+
+.retro-piece-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.retro-piece-form-grid .field-textarea,
+.retro-piece-form-grid .action-button {
+  grid-column: 1 / -1;
+}
+
+.selected-client-summary {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(70, 106, 92, 0.08);
+  border: 1px solid rgba(70, 106, 92, 0.15);
+}
+
+.selected-client-summary span {
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
 .toggle {
   display: inline-flex;
   gap: 10px;
@@ -391,6 +586,10 @@ textarea {
 .action-button:disabled {
   cursor: wait;
   opacity: 0.62;
+}
+
+.secondary-action {
+  background: rgba(255, 251, 247, 0.88);
 }
 
 .pill-post {
@@ -470,7 +669,8 @@ textarea {
 
 @media (max-width: 1180px) {
   .hero-grid,
-  .dashboard-grid {
+  .dashboard-grid,
+  .detail-grid {
     grid-template-columns: 1fr;
   }
 
@@ -498,6 +698,26 @@ textarea {
   .action-card-head {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .pending-editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pending-editor-actions {
+    flex-direction: column;
+  }
+
+  .client-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .retro-piece-form-grid {
+    grid-template-columns: 1fr;
   }
 
   .hero-main h1 {

@@ -1,4 +1,3 @@
-import { listClientes, type ClienteListItem } from "@/server/modules/cliente";
 import {
   listInputsManuales,
   type InputManualListItem,
@@ -9,32 +8,27 @@ import {
 } from "@/server/modules/periodo-editorial";
 import {
   listPiezasContenidoByPeriodo,
+  listPendingPiezasForReview,
+  type PendingPiezaTaskItem,
   type PiezaContenidoListItem,
 } from "@/server/modules/pieza-contenido";
-import {
-  listPlanesComerciales,
-  type PlanComercialListItem,
-} from "@/server/modules/plan-comercial";
-
 import { EditorialCabina } from "@/components/editorial-cabina";
 
 export const dynamic = "force-dynamic";
 
 type DashboardData = {
-  clientes: ClienteListItem[];
-  planes: PlanComercialListItem[];
   periodos: PeriodoEditorialListItem[];
   inputs: InputManualListItem[];
   initialPiezas: PiezaContenidoListItem[];
   initialPeriodoId: number | null;
+  pendingTasks: PendingPiezaTaskItem[];
 };
 
 async function loadDashboardData(): Promise<DashboardData> {
-  const [clientes, planes, periodos, inputs] = await Promise.all([
-    listClientes(),
-    listPlanesComerciales(),
+  const [periodos, inputs, pendingTasks] = await Promise.all([
     listPeriodosEditoriales(),
     listInputsManuales(),
+    listPendingPiezasForReview(),
   ]);
 
   const initialPeriodoId = periodos[0]?.idPeriodo ?? null;
@@ -43,12 +37,11 @@ async function loadDashboardData(): Promise<DashboardData> {
     : [];
 
   return {
-    clientes,
-    planes,
     periodos,
     inputs,
     initialPiezas,
     initialPeriodoId,
+    pendingTasks,
   };
 }
 

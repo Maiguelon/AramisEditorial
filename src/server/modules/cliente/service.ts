@@ -124,6 +124,22 @@ function toClienteListItem(cliente: ClienteWithRelations): ClienteListItem {
   };
 }
 
+async function findClienteById(idCliente: number) {
+  const cliente = await prisma.cliente.findUnique({
+    where: { idCliente },
+    include: {
+      rubro: true,
+      lineamiento: true,
+    },
+  });
+
+  if (!cliente) {
+    throw new ClienteValidationError("El cliente indicado no existe.");
+  }
+
+  return cliente;
+}
+
 export async function listClientes(): Promise<ClienteListItem[]> {
   const clientes = await prisma.cliente.findMany({
     include: {
@@ -136,6 +152,11 @@ export async function listClientes(): Promise<ClienteListItem[]> {
   });
 
   return clientes.map((cliente) => toClienteListItem(cliente));
+}
+
+export async function getClienteById(idCliente: number): Promise<ClienteListItem> {
+  const cliente = await findClienteById(idCliente);
+  return toClienteListItem(cliente);
 }
 
 export async function createCliente(input: CreateClienteInput): Promise<ClienteListItem> {
@@ -159,6 +180,57 @@ export async function createCliente(input: CreateClienteInput): Promise<ClienteL
                 temas: input.lineamiento.temas,
                 audiencia: input.lineamiento.audiencia,
                 aEvitar: input.lineamiento.aEvitar,
+              },
+            },
+          }
+        : {}),
+    },
+    include: {
+      rubro: true,
+      lineamiento: true,
+    },
+  });
+
+  return toClienteListItem(cliente);
+}
+
+export async function updateCliente(
+  idCliente: number,
+  input: CreateClienteInput,
+): Promise<ClienteListItem> {
+  await findClienteById(idCliente);
+
+  const cliente = await prisma.cliente.update({
+    where: {
+      idCliente,
+    },
+    data: {
+      nombre: input.nombre,
+      activo: input.activo ?? true,
+      notasGenerales: input.notasGenerales,
+      notasEstrategicas: input.notasEstrategicas,
+      rubro: {
+        connectOrCreate: {
+          where: { rubro: input.rubro },
+          create: { rubro: input.rubro },
+        },
+      },
+      ...(input.lineamiento
+        ? {
+            lineamiento: {
+              upsert: {
+                update: {
+                  tono: input.lineamiento.tono,
+                  temas: input.lineamiento.temas,
+                  audiencia: input.lineamiento.audiencia,
+                  aEvitar: input.lineamiento.aEvitar,
+                },
+                create: {
+                  tono: input.lineamiento.tono,
+                  temas: input.lineamiento.temas,
+                  audiencia: input.lineamiento.audiencia,
+                  aEvitar: input.lineamiento.aEvitar,
+                },
               },
             },
           }
