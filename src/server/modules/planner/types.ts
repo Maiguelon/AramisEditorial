@@ -1,3 +1,6 @@
+import type { StoryAdapterProvider } from "@/server/modules/story-adapter";
+import type { WriterProvider } from "@/server/modules/writer";
+
 export type PlannerMode = "initial_plan" | "replan";
 
 export type PlannerTipoPieza = "post" | "reel" | "story" | "carousel";
@@ -8,10 +11,13 @@ export type PlannerRunInput = {
   mode: PlannerMode;
   idPeriodo: number;
   idInput?: number | null;
+  instructions?: string | null;
 };
 
 export type RunPlannerOptions = {
   provider?: PlannerProvider;
+  writerProvider?: WriterProvider;
+  storyAdapterProvider?: StoryAdapterProvider;
 };
 
 export type CreatePieceOperation = {
@@ -80,4 +86,19 @@ export type PlannerExecutionResult = {
   result: PlannerResult;
   pieces: PlannerPersistedPiece[];
   appliedInputId: number | null;
+  writerRuns?: PlannerWriterRun[];
+  storyAdapterRuns?: PlannerStoryAdapterRun[];
+};
+
+export type PlannerWriterRun = {
+  idPieza: number;
+  ranModes: Array<"draft" | "caption">;
+  success: boolean;
+  error: string | null;
+};
+
+export type PlannerStoryAdapterRun = {
+  idPieza: number;
+  success: boolean;
+  error: string | null;
 };

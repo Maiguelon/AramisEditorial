@@ -29,7 +29,12 @@ export async function POST(request: Request) {
     console.error("Error creating cliente", error);
 
     return NextResponse.json(
-      { error: "No se pudo crear el cliente." },
+      {
+        error:
+          process.env.NODE_ENV !== "production" && error instanceof Error
+            ? `No se pudo crear el cliente. ${error.message}`
+            : "No se pudo crear el cliente.",
+      },
       { status: 500 },
     );
   }

@@ -6,6 +6,7 @@ export type WriterRunInput = {
   mode: WriterMode;
   idPieza: number;
   idInput?: number | null;
+  instructions?: string | null;
 };
 
 export type RunWriterOptions = {

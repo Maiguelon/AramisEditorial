@@ -10,6 +10,9 @@ export type CreateClienteInput = {
   rubro: string;
   notasGenerales?: string | null;
   notasEstrategicas?: string | null;
+  especificacionesContenido?: string | null;
+  bloqueCierreCaption?: string | null;
+  datosContacto?: string | null;
   activo?: boolean;
   lineamiento?: LineamientoClienteInput;
 };
@@ -20,6 +23,9 @@ export type ClienteListItem = {
   activo: boolean;
   notasGenerales: string | null;
   notasEstrategicas: string | null;
+  especificacionesContenido: string | null;
+  bloqueCierreCaption: string | null;
+  datosContacto: string | null;
   rubro: {
     idRubro: number;
     rubro: string;

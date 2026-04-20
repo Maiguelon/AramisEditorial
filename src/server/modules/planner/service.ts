@@ -4,6 +4,8 @@ import {
   normalizeOpenAIError,
   OpenAIConfigurationError,
 } from "@/lib/openai";
+import { runStoryAdapterAndPersist } from "@/server/modules/story-adapter";
+import { runWriterAndPersist } from "@/server/modules/writer";
 import { prisma } from "@/server/shared";
 
 import type {
@@ -18,6 +20,8 @@ import type {
   PlannerResult,
   PlannerRunInput,
   PlannerTipoPieza,
+  PlannerStoryAdapterRun,
+  PlannerWriterRun,
   RunPlannerOptions,
   UpdatePieceOperation,
 } from "./types";
@@ -266,12 +270,12 @@ function parseUpdatePieceOperation(
         ? undefined
         : readRequiredNull(raw.replacementForPieceId, `${prefix}.replacementForPieceId`),
     tipoPieza:
-      raw.tipoPieza === undefined
+      raw.tipoPieza == null
         ? undefined
         : parsePlannerTipoPieza(raw.tipoPieza, `${prefix}.tipoPieza`),
     idTema: readOptionalNullablePositiveInt(raw.idTema, `${prefix}.idTema`),
     tituloTrabajo:
-      raw.tituloTrabajo === undefined
+      raw.tituloTrabajo == null
         ? undefined
         : readRequiredString(raw.tituloTrabajo, `${prefix}.tituloTrabajo`),
     briefIndicaciones: readOptionalNullableString(
@@ -364,8 +368,8 @@ function parseMarkRescheduledOperation(
   };
 
   if (
-    operation.ordenCalendario === undefined &&
-    operation.fechaPlanificada === undefined
+    operation.ordenCalendario == null &&
+    operation.fechaPlanificada == null
   ) {
     throw new PlannerContractError(
       `La accion '${prefix}.action' = 'mark_rescheduled' requiere 'ordenCalendario' o 'fechaPlanificada'.`,
@@ -401,6 +405,7 @@ export function parsePlannerRunInput(raw: unknown): PlannerRunInput {
     mode: parsePlannerMode(input.mode, "mode"),
     idPeriodo: readRequiredPositiveInt(input.idPeriodo, "idPeriodo"),
     idInput: readOptionalNullablePositiveInt(input.idInput, "idInput"),
+    instructions: readOptionalNullableString(input.instructions, "instructions"),
   };
 }
 
@@ -620,6 +625,76 @@ function selectMutablePiece<
   );
 }
 
+function periodoMutablePieces<
+  T extends {
+    idPieza: number;
+    tipoPieza: string;
+    estadoPieza: { estado: string };
+    ordenCalendario: number | null;
+    fechaPlanificada: Date | null;
+  },
+>(pieces: T[]) {
+  return pieces.filter((piece) => !closedPieceStates.has(piece.estadoPieza.estado));
+}
+
+function detectTipoPiezaFromInstructions(
+  instructions: string,
+): PlannerTipoPieza | null {
+  const normalized = instructions.toLowerCase();
+
+  if (normalized.includes("carousel")) {
+    return "carousel";
+  }
+
+  if (normalized.includes("story") || normalized.includes("histor")) {
+    return "story";
+  }
+
+  if (normalized.includes("reel")) {
+    return "reel";
+  }
+
+  if (normalized.includes("post")) {
+    return "post";
+  }
+
+  return null;
+}
+
+function looksLikeFullRebuildInstruction(instructions: string) {
+  const normalized = instructions.toLowerCase();
+
+  return (
+    normalized.includes("rehacer todo") ||
+    normalized.includes("recrear todo") ||
+    normalized.includes("rehacer el mes") ||
+    normalized.includes("recrear el mes") ||
+    normalized.includes("replantea") ||
+    normalized.includes("plantea de nuevo")
+  );
+}
+
+function looksLikeExtraPieceInstruction(instructions: string) {
+  const normalized = instructions.toLowerCase();
+
+  return (
+    normalized.includes("pieza extra") ||
+    normalized.includes("piezas extras") ||
+    normalized.includes("agrega") ||
+    normalized.includes("suma")
+  );
+}
+
+function looksLikeReplacementInstruction(instructions: string) {
+  const normalized = instructions.toLowerCase();
+
+  return (
+    normalized.includes("reemplaza") ||
+    normalized.includes("cambia") ||
+    normalized.includes("reemplazar")
+  );
+}
+
 async function loadPlannerStubContext(input: PlannerRunInput) {
   const periodo = await prisma.periodoEditorial.findUnique({
     where: { idPeriodo: input.idPeriodo },
@@ -723,6 +798,7 @@ async function loadPlannerStubContext(input: PlannerRunInput) {
 
 function buildPlannerContextPayload(
   context: Awaited<ReturnType<typeof loadPlannerStubContext>>,
+  input: PlannerRunInput,
 ) {
   const { periodo, plannerInput, recentPieces, temas } = context;
 
@@ -766,6 +842,7 @@ function buildPlannerContextPayload(
           aplicado: plannerInput.aplicado,
         }
       : null,
+    requestedInstructions: input.instructions ?? null,
     piezasPeriodoActual: periodo.piezas.map((pieza) => ({
       idPieza: pieza.idPieza,
       tipoPieza: pieza.tipoPieza.toLowerCase(),
@@ -794,7 +871,7 @@ function buildPlannerContextPayload(
 
 function readPlannerModel() {
   const model = process.env.OPENAI_MODEL_PLANNER?.trim();
-  return model && model.length > 0 ? model : "gpt-5.4-mini";
+  return model && model.length > 0 ? model : "gpt-5.4";
 }
 
 function readPlannerReasoningEffort() {
@@ -843,48 +920,168 @@ function buildPlannerResponseSchema() {
       operations: {
         type: "array",
         items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["action", "pieceId", "reason"],
-          properties: {
-            action: {
-              type: "string",
-              enum: [
-                "create_piece",
-                "update_piece",
-                "mark_discarded",
-                "mark_rescheduled",
+          anyOf: [
+            {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "action",
+                "pieceId",
+                "replacementForPieceId",
+                "tipoPieza",
+                "idTema",
+                "tituloTrabajo",
+                "briefIndicaciones",
+                "ordenCalendario",
+                "fechaPlanificada",
+                "reason",
               ],
+              properties: {
+                action: {
+                  type: "string",
+                  const: "create_piece",
+                },
+                pieceId: {
+                  type: "null",
+                },
+                replacementForPieceId: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                tipoPieza: {
+                  type: "string",
+                  enum: ["post", "reel", "story", "carousel"],
+                },
+                idTema: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                tituloTrabajo: {
+                  type: "string",
+                },
+                briefIndicaciones: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                ordenCalendario: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                fechaPlanificada: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                reason: {
+                  type: "string",
+                },
+              },
             },
-            pieceId: {
-              anyOf: [{ type: "integer" }, { type: "null" }],
+            {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "action",
+                "pieceId",
+                "replacementForPieceId",
+                "tipoPieza",
+                "idTema",
+                "tituloTrabajo",
+                "briefIndicaciones",
+                "ordenCalendario",
+                "fechaPlanificada",
+                "reason",
+              ],
+              properties: {
+                action: {
+                  type: "string",
+                  const: "update_piece",
+                },
+                pieceId: {
+                  type: "integer",
+                },
+                replacementForPieceId: {
+                  type: "null",
+                },
+                tipoPieza: {
+                  anyOf: [
+                    { type: "string", enum: ["post", "reel", "story", "carousel"] },
+                    { type: "null" },
+                  ],
+                },
+                idTema: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                tituloTrabajo: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                briefIndicaciones: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                ordenCalendario: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                fechaPlanificada: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                reason: {
+                  type: "string",
+                },
+              },
             },
-            replacementForPieceId: {
-              anyOf: [{ type: "integer" }, { type: "null" }],
+            {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "action",
+                "pieceId",
+                "replacementForPieceId",
+                "reason",
+              ],
+              properties: {
+                action: {
+                  type: "string",
+                  const: "mark_discarded",
+                },
+                pieceId: {
+                  type: "integer",
+                },
+                replacementForPieceId: {
+                  type: "null",
+                },
+                reason: {
+                  type: "string",
+                },
+              },
             },
-            tipoPieza: {
-              type: "string",
-              enum: ["post", "reel", "story", "carousel"],
+            {
+              type: "object",
+              additionalProperties: false,
+              required: [
+                "action",
+                "pieceId",
+                "replacementForPieceId",
+                "ordenCalendario",
+                "fechaPlanificada",
+                "reason",
+              ],
+              properties: {
+                action: {
+                  type: "string",
+                  const: "mark_rescheduled",
+                },
+                pieceId: {
+                  type: "integer",
+                },
+                replacementForPieceId: {
+                  type: "null",
+                },
+                ordenCalendario: {
+                  anyOf: [{ type: "integer" }, { type: "null" }],
+                },
+                fechaPlanificada: {
+                  anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                reason: {
+                  type: "string",
+                },
+              },
             },
-            idTema: {
-              anyOf: [{ type: "integer" }, { type: "null" }],
-            },
-            tituloTrabajo: {
-              type: "string",
-            },
-            briefIndicaciones: {
-              anyOf: [{ type: "string" }, { type: "null" }],
-            },
-            ordenCalendario: {
-              anyOf: [{ type: "integer" }, { type: "null" }],
-            },
-            fechaPlanificada: {
-              anyOf: [{ type: "string" }, { type: "null" }],
-            },
-            reason: {
-              type: "string",
-            },
-          },
+          ],
         },
       },
     },
@@ -902,8 +1099,10 @@ function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
     "- No toques piezas con estado aprobada o publicada salvo instruccion explicita.",
     "- En replan prioriza piezas no aprobadas.",
     "- Si el input implica reemplazo, marca la anterior y crea una nueva.",
+    "- Si requestedInstructions viene informado, usalo como instruccion operativa principal del replan.",
     "- Salvo instruccion en contrario, al menos una pieza del periodo debe apuntar a conversion.",
     "- Si no hay cambios necesarios, devolve operations como array vacio.",
+    "- Cuando un campo opcional no aplique, devolvelo como null en lugar de omitirlo.",
     "- fechaPlanificada debe usar YYYY-MM-DD cuando exista.",
     "- tipoPieza debe ser post, reel, story o carousel.",
   ].join("\n");
@@ -972,6 +1171,59 @@ function buildInitialPlanStubResult(context: Awaited<ReturnType<typeof loadPlann
       "Stub deterministico: se generaron operaciones base para completar el plan del periodo.",
     operations: targetOperations,
   });
+}
+
+function buildInitialPlanStubOperationsFromExisting(
+  context: Awaited<ReturnType<typeof loadPlannerStubContext>>,
+  reason: string,
+) {
+  const { periodo, recentPieces, temas } = context;
+  const targetOperations: PlannerOperation[] = [];
+  const totalToCreate =
+    Math.max(periodo.planComercial.cantidadPosts, 0) +
+    Math.max(periodo.planComercial.cantidadReels, 0);
+
+  for (let index = 0; index < totalToCreate; index += 1) {
+    const tipoPieza = chooseNextTipoPieza(
+      targetOperations
+        .filter(
+          (
+            operation,
+          ): operation is CreatePieceOperation => operation.action === "create_piece",
+        )
+        .map((operation) => ({ tipoPieza: operation.tipoPieza })),
+      periodo.planComercial.cantidadPosts,
+      periodo.planComercial.cantidadReels,
+    );
+    const tema = chooseNextTema(
+      temas,
+      targetOperations
+        .filter(
+          (
+            operation,
+          ): operation is CreatePieceOperation => operation.action === "create_piece",
+        )
+        .map((operation) => ({ idTema: operation.idTema ?? null })),
+      recentPieces,
+    );
+
+    targetOperations.push(
+      buildStubCreateOperation({
+        tipoPieza,
+        tema,
+        ordenCalendario: index + 1,
+        fechaPlanificada: toDateOnlyString(addDays(periodo.fechaInicio, 3 * (index + 1))),
+        titlePrefix:
+          index === 0
+            ? "Pieza de conversion replanteada"
+            : `Pieza replanteada ${index + 1}`,
+        reason,
+        emphasizeConversion: index === 0,
+      }),
+    );
+  }
+
+  return targetOperations;
 }
 
 function buildReplanStubResult(context: Awaited<ReturnType<typeof loadPlannerStubContext>>) {
@@ -1102,6 +1354,125 @@ export async function runPlannerStub(
     return buildInitialPlanStubResult(context);
   }
 
+  if (normalizedInput.instructions) {
+    const { periodo, recentPieces, temas } = context;
+    const mutablePieces = periodoMutablePieces(periodo.piezas);
+    const requestedType = detectTipoPiezaFromInstructions(normalizedInput.instructions);
+    const instruction = normalizedInput.instructions;
+
+    if (looksLikeFullRebuildInstruction(instruction)) {
+      const discardOperations = mutablePieces.map((piece) => ({
+        action: "mark_discarded" as const,
+        pieceId: piece.idPieza,
+        reason: instruction,
+      }));
+
+      return parsePlannerResult({
+        summary:
+          "Stub deterministico: se propuso rehacer el periodo completo antes de reescribir contenido.",
+        operations: [
+          ...discardOperations,
+          ...buildInitialPlanStubOperationsFromExisting(context, instruction),
+        ],
+      });
+    }
+
+    if (looksLikeExtraPieceInstruction(instruction)) {
+      const selectedTheme = chooseNextTema(temas, periodo.piezas, recentPieces);
+      const tipoPieza =
+        requestedType ??
+        chooseNextTipoPieza(
+          periodo.piezas,
+          periodo.planComercial.cantidadPosts,
+          periodo.planComercial.cantidadReels,
+        );
+
+      return parsePlannerResult({
+        summary:
+          "Stub deterministico: se propuso una excepcion puntual con piezas extra para este periodo.",
+        operations: [
+          buildStubCreateOperation({
+            tipoPieza,
+            tema: selectedTheme,
+            ordenCalendario: nextOrderFromPieces(periodo.piezas),
+            fechaPlanificada: toDateOnlyString(
+              nextPlannedDateFromPieces(periodo.piezas, periodo.fechaInicio),
+            ),
+            titlePrefix: "Pieza extra del periodo",
+            reason: instruction,
+            emphasizeConversion: true,
+          }),
+        ],
+      });
+    }
+
+    if (looksLikeReplacementInstruction(instruction)) {
+      const mutableTarget =
+        mutablePieces.find((piece) =>
+          requestedType
+            ? piece.tipoPieza.toLowerCase() === requestedType
+            : true,
+        ) ?? null;
+      const selectedTheme = chooseNextTema(temas, periodo.piezas, recentPieces);
+
+      return parsePlannerResult({
+        summary:
+          mutableTarget == null
+            ? "Stub deterministico: no hay piezas editables para reemplazar en este periodo."
+            : "Stub deterministico: se propuso reemplazar una pieza puntual del periodo.",
+        operations:
+          mutableTarget == null
+            ? []
+            : [
+                {
+                  action: "mark_discarded",
+                  pieceId: mutableTarget.idPieza,
+                  reason: instruction,
+                },
+                buildStubCreateOperation({
+                  tipoPieza:
+                    requestedType ??
+                    (mutableTarget.tipoPieza.toLowerCase() as PlannerTipoPieza),
+                  tema: selectedTheme,
+                  ordenCalendario:
+                    mutableTarget.ordenCalendario ??
+                    nextOrderFromPieces(periodo.piezas),
+                  fechaPlanificada:
+                    mutableTarget.fechaPlanificada != null
+                      ? toDateOnlyString(mutableTarget.fechaPlanificada)
+                      : toDateOnlyString(
+                          nextPlannedDateFromPieces(periodo.piezas, periodo.fechaInicio),
+                        ),
+                  titlePrefix: "Pieza reemplazo del periodo",
+                  reason: instruction,
+                  replacementForPieceId: mutableTarget.idPieza,
+                }),
+              ],
+      });
+    }
+
+    const mutableTarget = selectMutablePiece(periodo.piezas);
+
+    return parsePlannerResult({
+      summary:
+        mutableTarget == null
+          ? "Stub deterministico: no hay piezas editables para ajustar con esa instruccion."
+          : "Stub deterministico: se propuso ajustar una pieza existente segun la instruccion del periodo.",
+      operations:
+        mutableTarget == null
+          ? []
+          : [
+              {
+                action: "update_piece",
+                pieceId: mutableTarget.idPieza,
+                tituloTrabajo: `${mutableTarget.tituloTrabajo} [ajuste periodo]`,
+                briefIndicaciones: instruction,
+                reason: instruction,
+              },
+            ],
+    });
+  }
+
   return buildReplanStubResult(context);
 }
 
@@ -1110,7 +1481,7 @@ export async function runPlannerWithOpenAI(
 ): Promise<PlannerResult> {
   const normalizedInput = parsePlannerRunInput(input);
   const context = await loadPlannerStubContext(normalizedInput);
-  const payload = buildPlannerContextPayload(context);
+  const payload = buildPlannerContextPayload(context, normalizedInput);
 
   let client;
 
@@ -1132,7 +1503,6 @@ export async function runPlannerWithOpenAI(
       reasoning: {
         effort: readPlannerReasoningEffort(),
       },
-      temperature: 0.2,
       max_output_tokens: 3000,
       input: [
         {
@@ -1422,5 +1792,85 @@ export async function runPlannerAndPersist(
   options: RunPlannerOptions = {},
 ): Promise<PlannerExecutionResult> {
   const result = await runPlanner(input, options);
-  return applyPlannerResult(input, result);
+  const execution = await applyPlannerResult(input, result);
+  const writablePieces = execution.pieces.filter(
+    (piece) => piece.estado !== "descartada",
+  );
+  const writerRuns: PlannerWriterRun[] = [];
+  const storyAdapterRuns: PlannerStoryAdapterRun[] = [];
+
+  for (const piece of writablePieces) {
+    try {
+      await runWriterAndPersist(
+        {
+          mode: "draft",
+          idPieza: piece.idPieza,
+        },
+        {
+          provider: options.writerProvider,
+        },
+      );
+      await runWriterAndPersist(
+        {
+          mode: "caption",
+          idPieza: piece.idPieza,
+        },
+        {
+          provider: options.writerProvider,
+        },
+      );
+
+      writerRuns.push({
+        idPieza: piece.idPieza,
+        ranModes: ["draft", "caption"],
+        success: true,
+        error: null,
+      });
+    } catch (error) {
+      writerRuns.push({
+        idPieza: piece.idPieza,
+        ranModes: ["draft", "caption"],
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Writer fallo mientras Planner intentaba hidratar la pieza.",
+      });
+    }
+  }
+
+  for (const piece of writablePieces) {
+    try {
+      await runStoryAdapterAndPersist(
+        {
+          mode: "single_piece",
+          idPieza: piece.idPieza,
+        },
+        {
+          provider: options.storyAdapterProvider,
+        },
+      );
+
+      storyAdapterRuns.push({
+        idPieza: piece.idPieza,
+        success: true,
+        error: null,
+      });
+    } catch (error) {
+      storyAdapterRuns.push({
+        idPieza: piece.idPieza,
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Story Adapter fallo mientras Planner intentaba hidratar la pieza.",
+      });
+    }
+  }
+
+  return {
+    ...execution,
+    writerRuns,
+    storyAdapterRuns,
+  };
 }

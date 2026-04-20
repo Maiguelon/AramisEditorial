@@ -85,6 +85,23 @@ function readRequiredString(value: unknown, fieldName: string) {
   return value.trim();
 }
 
+function readOptionalNullableString(value: unknown, fieldName: string) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (value == null) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new StoryAdapterContractError(`El campo '${fieldName}' debe ser texto.`);
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function parseStoryAdapterMode(
   value: unknown,
   fieldName: string,
@@ -103,6 +120,7 @@ export function parseStoryAdapterRunInput(raw: unknown): StoryAdapterRunInput {
   const mode = parseStoryAdapterMode(input.mode, "mode");
   const idPieza = readOptionalNullablePositiveInt(input.idPieza, "idPieza");
   const idPeriodo = readOptionalNullablePositiveInt(input.idPeriodo, "idPeriodo");
+  const instructions = readOptionalNullableString(input.instructions, "instructions");
 
   if (mode === "single_piece") {
     if (idPieza == null) {
@@ -120,6 +138,7 @@ export function parseStoryAdapterRunInput(raw: unknown): StoryAdapterRunInput {
     return {
       mode,
       idPieza,
+      instructions,
     };
   }
 
@@ -138,6 +157,7 @@ export function parseStoryAdapterRunInput(raw: unknown): StoryAdapterRunInput {
   return {
     mode,
     idPeriodo,
+    instructions,
   };
 }
 
@@ -213,6 +233,20 @@ function normalizeSentence(value: string) {
   return `${trimmed}.`;
 }
 
+function normalizeMultilineBlock(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+
+  return normalized.length > 0 ? normalized : null;
+}
+
 function stripStorySourceLabel(value: string) {
   return value.replace(/^(Hook|Tema central|Tono sugerido|Hablarle a|Desarrollo base):\s*/i, "");
 }
@@ -229,6 +263,35 @@ function extractStorySeed(...values: Array<string | null | undefined>) {
     compact.match(/[^.!?]+[.!?]?/)?.[0]?.trim() ?? compact;
 
   return normalizeSentence(stripStorySourceLabel(firstSentence));
+}
+
+function tryParseJsonPayload(value: string) {
+  const trimmed = value.trim();
+
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const withoutFences = trimmed
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+
+    try {
+      return JSON.parse(withoutFences);
+    } catch {
+      const firstBrace = withoutFences.indexOf("{");
+      const lastBrace = withoutFences.lastIndexOf("}");
+
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        return JSON.parse(withoutFences.slice(firstBrace, lastBrace + 1));
+      }
+
+      throw new StoryAdapterProviderError(
+        "OpenAI devolvio un payload no parseable como JSON para Story Adapter.",
+      );
+    }
+  }
 }
 
 async function loadSinglePieceContext(idPieza: number) {
@@ -316,6 +379,9 @@ function buildStoryAdapterContextPayload(context: StoryAdapterContext) {
       rubro: cliente.rubro.rubro,
       notasGenerales: cliente.notasGenerales,
       notasEstrategicas: cliente.notasEstrategicas,
+      especificacionesContenido: cliente.especificacionesContenido,
+      bloqueCierreCaption: cliente.bloqueCierreCaption,
+      datosContacto: normalizeMultilineBlock(cliente.datosContacto),
       lineamiento: cliente.lineamiento
         ? {
             tono: cliente.lineamiento.tono,
@@ -334,13 +400,26 @@ function buildStoryAdapterContextPayload(context: StoryAdapterContext) {
   };
 }
 
-function buildStubStories(context: StoryAdapterContext) {
+function buildStoryAdapterPayload(
+  context: StoryAdapterContext,
+  instructions?: string | null,
+) {
+  return {
+    ...buildStoryAdapterContextPayload(context),
+    requestedInstructions: instructions ?? null,
+  };
+}
+
+function buildStubStories(
+  context: StoryAdapterContext,
+  instructions?: string | null,
+) {
   const { pieza } = context;
   const cliente = pieza.periodo.planComercial.cliente;
   const theme = pieza.tema?.tema ?? pieza.tituloTrabajo;
   const hookSource = extractStorySeed(
-    pieza.caption,
     pieza.draft,
+    pieza.caption,
     pieza.tituloTrabajo,
   );
   const detailSource = extractStorySeed(
@@ -348,10 +427,18 @@ function buildStubStories(context: StoryAdapterContext) {
     pieza.notasInternas,
     cliente.notasEstrategicas,
   );
+  const takeaway = extractStorySeed(
+    pieza.caption,
+    cliente.notasGenerales,
+    `Idea central sobre ${theme}`,
+  );
   const cta =
     cliente.rubro.rubro === "desarrollo_inmobiliario"
-      ? "Si queres conocer el proyecto, escribinos y coordinamos visita."
-      : "Si queres saber si esto aplica para vos, escribinos y coordinamos una consulta.";
+      ? "Pedi brochure o agenda visita."
+      : "Escribinos y agenda consulta.";
+  const extraInstruction = instructions
+    ? `Story 4: ${normalizeSentence(instructions)}`
+    : null;
 
   return [
     `Story 1: ${normalizeSentence(
@@ -361,8 +448,12 @@ function buildStubStories(context: StoryAdapterContext) {
       firstNonEmpty(detailSource, `Punto clave sobre ${theme}`) ??
         `Punto clave sobre ${theme}`,
     )}`,
-    `Story 3: ${normalizeSentence(cta)}`,
-  ].join(" | ");
+    `Story 3: ${normalizeSentence(
+      firstNonEmpty(takeaway, `Idea central sobre ${theme}`) ??
+        `Idea central sobre ${theme}`,
+    )}`,
+    extraInstruction ?? `Story 4: ${normalizeSentence(cta)}`,
+  ].join("\n\n");
 }
 
 function readStoryAdapterModel() {
@@ -438,12 +529,13 @@ function buildStoryAdapterDeveloperInstructions() {
 
 async function runSingleStoryAdapterStub(
   idPieza: number,
+  instructions?: string | null,
 ): Promise<StoryAdapterSingleResult> {
   const context = await loadSinglePieceContext(idPieza);
 
   return parseStoryAdapterResult(
     {
-      historias: buildStubStories(context),
+      historias: buildStubStories(context, instructions),
     },
     "single_piece",
   ) as StoryAdapterSingleResult;
@@ -451,9 +543,10 @@ async function runSingleStoryAdapterStub(
 
 async function runSingleStoryAdapterWithOpenAI(
   idPieza: number,
+  instructions?: string | null,
 ): Promise<StoryAdapterSingleResult> {
   const context = await loadSinglePieceContext(idPieza);
-  const payload = buildStoryAdapterContextPayload(context);
+  const payload = buildStoryAdapterPayload(context, instructions);
 
   let client;
 
@@ -475,11 +568,19 @@ async function runSingleStoryAdapterWithOpenAI(
       reasoning: {
         effort: readStoryAdapterReasoningEffort(),
       },
-      max_output_tokens: 1800,
+      max_output_tokens: 900,
       input: [
         {
           role: "developer",
-          content: buildStoryAdapterDeveloperInstructions(),
+          content: [
+            buildStoryAdapterDeveloperInstructions(),
+            "- Usa draft como base principal cuando exista. Caption y brief son apoyo secundario.",
+            "- Respeta cliente.especificacionesContenido como regla operativa cuando exista.",
+            "- Devuelve entre 3 y 5 slides maximo.",
+            "- Cada slide debe ser MUY corto.",
+            "- Deja una linea en blanco entre slides.",
+            "- Evita parrafos largos y bloques de contacto extensos.",
+          ].join("\n"),
         },
         {
           role: "user",
@@ -514,8 +615,12 @@ async function runSingleStoryAdapterWithOpenAI(
   let parsedResponse: unknown;
 
   try {
-    parsedResponse = JSON.parse(response.output_text);
-  } catch {
+    parsedResponse = tryParseJsonPayload(response.output_text);
+  } catch (error) {
+    if (error instanceof StoryAdapterProviderError) {
+      throw error;
+    }
+
     throw new StoryAdapterProviderError(
       "OpenAI devolvio un payload no parseable como JSON para Story Adapter.",
     );
@@ -530,12 +635,13 @@ async function runSingleStoryAdapterWithOpenAI(
 async function runSingleStoryAdapter(
   idPieza: number,
   provider: StoryAdapterProvider,
+  instructions?: string | null,
 ) {
   if (provider === "openai") {
-    return runSingleStoryAdapterWithOpenAI(idPieza);
+    return runSingleStoryAdapterWithOpenAI(idPieza, instructions);
   }
 
-  return runSingleStoryAdapterStub(idPieza);
+  return runSingleStoryAdapterStub(idPieza, instructions);
 }
 
 function buildPersistedPiece(
@@ -559,7 +665,7 @@ export async function runStoryAdapter(
 
   if (normalizedInput.mode === "single_piece") {
     const idPieza = normalizedInput.idPieza as number;
-    return runSingleStoryAdapter(idPieza, provider);
+    return runSingleStoryAdapter(idPieza, provider, normalizedInput.instructions);
   }
 
   const idPeriodo = normalizedInput.idPeriodo as number;
@@ -567,7 +673,11 @@ export async function runStoryAdapter(
   const items: StoryAdapterBatchItem[] = [];
 
   for (const idPieza of pieceIds) {
-    const result = await runSingleStoryAdapter(idPieza, provider);
+    const result = await runSingleStoryAdapter(
+      idPieza,
+      provider,
+      normalizedInput.instructions,
+    );
 
     items.push({
       idPieza,
@@ -596,7 +706,11 @@ export async function runStoryAdapterAndPersist(
 
   if (normalizedInput.mode === "single_piece") {
     const idPieza = normalizedInput.idPieza as number;
-    const result = await runSingleStoryAdapter(idPieza, provider);
+    const result = await runSingleStoryAdapter(
+      idPieza,
+      provider,
+      normalizedInput.instructions,
+    );
     const updatedPiece = await prisma.piezaContenido.update({
       where: {
         idPieza,
@@ -636,7 +750,11 @@ export async function runStoryAdapterAndPersist(
   const items: StoryAdapterBatchItem[] = [];
 
   for (const idPieza of pieceIds) {
-    const result = await runSingleStoryAdapter(idPieza, provider);
+    const result = await runSingleStoryAdapter(
+      idPieza,
+      provider,
+      normalizedInput.instructions,
+    );
 
     items.push({
       idPieza,

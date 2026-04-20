@@ -85,6 +85,9 @@ export function ClienteFicha({
     rubro: initialCliente.rubro.rubro,
     notasGenerales: initialCliente.notasGenerales ?? "",
     notasEstrategicas: initialCliente.notasEstrategicas ?? "",
+    especificacionesContenido: initialCliente.especificacionesContenido ?? "",
+    bloqueCierreCaption: initialCliente.bloqueCierreCaption ?? "",
+    datosContacto: initialCliente.datosContacto ?? "",
     activo: initialCliente.activo,
     tono: initialCliente.lineamiento?.tono ?? "",
     temas: initialCliente.lineamiento?.temas ?? "",
@@ -165,6 +168,9 @@ export function ClienteFicha({
       rubro: infoForm.rubro,
       notasGenerales: infoForm.notasGenerales || null,
       notasEstrategicas: infoForm.notasEstrategicas || null,
+      especificacionesContenido: infoForm.especificacionesContenido || null,
+      bloqueCierreCaption: infoForm.bloqueCierreCaption || null,
+      datosContacto: infoForm.datosContacto || null,
       activo: infoForm.activo,
       lineamiento:
         infoForm.tono.trim() && infoForm.temas.trim() && infoForm.audiencia.trim()
@@ -195,6 +201,9 @@ export function ClienteFicha({
         rubro: result.rubro.rubro,
         notasGenerales: result.notasGenerales ?? "",
         notasEstrategicas: result.notasEstrategicas ?? "",
+        especificacionesContenido: result.especificacionesContenido ?? "",
+        bloqueCierreCaption: result.bloqueCierreCaption ?? "",
+        datosContacto: result.datosContacto ?? "",
         activo: result.activo,
         tono: result.lineamiento?.tono ?? "",
         temas: result.lineamiento?.temas ?? "",
@@ -492,6 +501,39 @@ export function ClienteFicha({
                 }))
               }
               placeholder="Notas estrategicas"
+            />
+            <textarea
+              className="field field-textarea"
+              value={infoForm.especificacionesContenido}
+              onChange={(event) =>
+                setInfoForm((current) => ({
+                  ...current,
+                  especificacionesContenido: event.target.value,
+                }))
+              }
+              placeholder="Especificaciones editoriales: categorias validas, formatos por tipo de pieza, reglas de antes/despues, restricciones, etc."
+            />
+            <textarea
+              className="field field-textarea"
+              value={infoForm.bloqueCierreCaption}
+              onChange={(event) =>
+                setInfoForm((current) => ({
+                  ...current,
+                  bloqueCierreCaption: event.target.value,
+                }))
+              }
+              placeholder="Bloque de cierre fijo para captions, si aplica"
+            />
+            <textarea
+              className="field field-textarea"
+              value={infoForm.datosContacto}
+              onChange={(event) =>
+                setInfoForm((current) => ({
+                  ...current,
+                  datosContacto: event.target.value,
+                }))
+              }
+              placeholder="Datos de contacto o firma comercial reutilizable"
             />
             <input
               className="field"

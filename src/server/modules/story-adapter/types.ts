@@ -6,6 +6,7 @@ export type StoryAdapterRunInput = {
   mode: StoryAdapterMode;
   idPieza?: number | null;
   idPeriodo?: number | null;
+  instructions?: string | null;
 };
 
 export type RunStoryAdapterOptions = {

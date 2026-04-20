@@ -8,7 +8,8 @@ import {
 } from "@/server/modules/periodo-editorial";
 import {
   listPiezasContenidoByPeriodo,
-  listPendingPiezasForReview,
+  listPendingReviewSnapshot,
+  type PendingReviewPeriodItem,
   type PendingPiezaTaskItem,
   type PiezaContenidoListItem,
 } from "@/server/modules/pieza-contenido";
@@ -22,16 +23,19 @@ type DashboardData = {
   initialPiezas: PiezaContenidoListItem[];
   initialPeriodoId: number | null;
   pendingTasks: PendingPiezaTaskItem[];
+  pendingPeriods: PendingReviewPeriodItem[];
+  completedPeriods: PendingReviewPeriodItem[];
 };
 
 async function loadDashboardData(): Promise<DashboardData> {
-  const [periodos, inputs, pendingTasks] = await Promise.all([
+  const [periodos, inputs, reviewSnapshot] = await Promise.all([
     listPeriodosEditoriales(),
     listInputsManuales(),
-    listPendingPiezasForReview(),
+    listPendingReviewSnapshot(),
   ]);
 
-  const initialPeriodoId = periodos[0]?.idPeriodo ?? null;
+  const initialPeriodoId =
+    reviewSnapshot.pendingPeriods[0]?.idPeriodo ?? periodos[0]?.idPeriodo ?? null;
   const initialPiezas = initialPeriodoId
     ? await listPiezasContenidoByPeriodo({ idPeriodo: initialPeriodoId })
     : [];
@@ -41,7 +45,9 @@ async function loadDashboardData(): Promise<DashboardData> {
     inputs,
     initialPiezas,
     initialPeriodoId,
-    pendingTasks,
+    pendingTasks: reviewSnapshot.pendingTasks,
+    pendingPeriods: reviewSnapshot.pendingPeriods,
+    completedPeriods: reviewSnapshot.completedPeriods,
   };
 }
 

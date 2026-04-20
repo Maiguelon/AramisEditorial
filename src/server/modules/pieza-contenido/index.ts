@@ -1,5 +1,6 @@
 export {
   createPiezaContenido,
+  listPendingReviewSnapshot,
   listPiezasContenidoByPeriodo,
   listPendingPiezasForReview,
   parseCreatePiezaContenidoInput,
@@ -11,6 +12,8 @@ export {
 export type {
   CreatePiezaContenidoInput,
   ListPiezasContenidoFilters,
+  PendingReviewPeriodItem,
+  PendingReviewSnapshot,
   PendingPiezaTaskItem,
   PiezaContenidoListItem,
   PiezaContenidoTipo,

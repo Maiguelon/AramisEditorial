@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import {
-  listPendingPiezasForReview,
+  listPendingReviewSnapshot,
   PiezaContenidoValidationError,
 } from "@/server/modules/pieza-contenido";
 
@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const piezas = await listPendingPiezasForReview();
-    return NextResponse.json({ data: piezas });
+    const snapshot = await listPendingReviewSnapshot();
+    return NextResponse.json({ data: snapshot });
   } catch (error) {
     if (error instanceof PiezaContenidoValidationError) {
       return NextResponse.json({ error: error.message }, { status: 400 });

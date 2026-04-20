@@ -51,6 +51,27 @@ export type PendingPiezaTaskItem = {
   };
 };
 
+export type PendingReviewPeriodItem = {
+  idPeriodo: number;
+  fechaInicio: string;
+  fechaCierre: string | null;
+  etiquetaPeriodo: string;
+  totalPiezas: number;
+  piezasRevisadas: number;
+  piezasPendientes: number;
+  firstPendingTaskId: number | null;
+  cliente: {
+    idCliente: number;
+    nombre: string;
+  };
+};
+
+export type PendingReviewSnapshot = {
+  pendingTasks: PendingPiezaTaskItem[];
+  pendingPeriods: PendingReviewPeriodItem[];
+  completedPeriods: PendingReviewPeriodItem[];
+};
+
 export type PiezaContenidoListItem = {
   idPieza: number;
   tipoPieza: PiezaContenidoTipo;

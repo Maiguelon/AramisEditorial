@@ -116,6 +116,7 @@ export function parseWriterRunInput(raw: unknown): WriterRunInput {
     mode: parseWriterMode(input.mode, "mode"),
     idPieza: readRequiredPositiveInt(input.idPieza, "idPieza"),
     idInput: readOptionalNullablePositiveInt(input.idInput, "idInput"),
+    instructions: readOptionalNullableString(input.instructions, "instructions"),
   };
 }
 
@@ -228,6 +229,20 @@ function ensureSentence(value: string) {
   return `${trimmed}.`;
 }
 
+function normalizeMultilineBlock(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+
+  return normalized.length > 0 ? normalized : null;
+}
+
 function stripStubLabel(value: string) {
   return value.replace(/^(Hook|Tema central|Tono sugerido|Hablarle a|Desarrollo base):\s*/i, "");
 }
@@ -248,48 +263,33 @@ function extractCaptionSeed(
   return ensureSentence(stripStubLabel(firstSentence));
 }
 
-function summarizeLine(value: string | null | undefined, fallback: string) {
-  const normalized = firstNonEmpty(value);
-
-  if (!normalized) {
-    return fallback;
-  }
-
-  return normalized;
-}
-
-function buildHookByPieceType(tipoPieza: string, title: string) {
-  switch (tipoPiezaToApiValue(tipoPieza)) {
-    case "reel":
-      return `Hook: ${title}. Abrir con una frase corta que haga frenar el scroll.`;
-    case "story":
-      return `Secuencia base: ${title}. Resolver una sola idea por pantalla y cerrar con CTA.`;
-    case "carousel":
-      return `Apertura de carrusel: ${title}. Prometer una utilidad concreta desde la primera placa.`;
-    default:
-      return `Idea de apertura: ${title}. Entrar directo al problema o deseo principal del cliente ideal.`;
-  }
-}
-
 function buildConversionCta(context: WriterContext) {
   const rubro = context.pieza.periodo.planComercial.cliente.rubro.rubro;
 
   if (rubro === "desarrollo_inmobiliario") {
-    return "CTA sugerido: invitar a pedir brochure o agendar una visita.";
+    return "Invita a pedir brochure o agendar una visita.";
   }
 
-  return "CTA sugerido: invitar a consulta, diagnostico o primer contacto.";
+  return "Invita a consulta, diagnostico o primer contacto.";
+}
+
+function buildCaptionClosingBlock(context: WriterContext) {
+  const cliente = context.pieza.periodo.planComercial.cliente;
+
+  return normalizeMultilineBlock(
+    firstNonEmpty(cliente.bloqueCierreCaption, cliente.datosContacto),
+  );
 }
 
 function buildWriterContextPayload(
   context: WriterContext,
-  mode: WriterMode,
+  input: WriterRunInput,
 ) {
   const { pieza, inputManual, piezasSimilares } = context;
   const cliente = pieza.periodo.planComercial.cliente;
 
   return {
-    mode,
+    mode: input.mode,
     pieza: {
       idPieza: pieza.idPieza,
       tipoPieza: tipoPiezaToApiValue(pieza.tipoPieza),
@@ -330,6 +330,9 @@ function buildWriterContextPayload(
       rubro: cliente.rubro.rubro,
       notasGenerales: cliente.notasGenerales,
       notasEstrategicas: cliente.notasEstrategicas,
+      especificacionesContenido: cliente.especificacionesContenido,
+      bloqueCierreCaption: cliente.bloqueCierreCaption,
+      datosContacto: cliente.datosContacto,
       lineamiento: cliente.lineamiento
         ? {
             tono: cliente.lineamiento.tono,
@@ -349,6 +352,7 @@ function buildWriterContextPayload(
           aplicado: inputManual.aplicado,
         }
       : null,
+    requestedInstructions: input.instructions ?? null,
     piezasSimilares: piezasSimilares.map((similar) => ({
       idPieza: similar.idPieza,
       tituloTrabajo: similar.tituloTrabajo,
@@ -361,9 +365,22 @@ function buildWriterContextPayload(
   };
 }
 
-function readWriterModel() {
-  const model = process.env.OPENAI_MODEL_WRITER?.trim();
-  return model && model.length > 0 ? model : "gpt-5.4-mini";
+function readWriterModel(mode: WriterMode) {
+  const modeSpecificModel =
+    mode === "draft"
+      ? process.env.OPENAI_MODEL_WRITER_DRAFT?.trim()
+      : mode === "caption"
+        ? process.env.OPENAI_MODEL_WRITER_CAPTION?.trim()
+        : process.env.OPENAI_MODEL_WRITER_REVISE?.trim();
+  const genericModel = process.env.OPENAI_MODEL_WRITER?.trim();
+  const fallbackModel =
+    mode === "draft" ? "gpt-5.4" : "gpt-5.4-mini";
+
+  return modeSpecificModel && modeSpecificModel.length > 0
+    ? modeSpecificModel
+    : genericModel && genericModel.length > 0
+      ? genericModel
+      : fallbackModel;
 }
 
 function readWriterReasoningEffort() {
@@ -398,6 +415,17 @@ function resolveWriterProvider(provider?: WriterProvider): WriterProvider {
   }
 
   return "stub";
+}
+
+function getWriterMaxOutputTokens(mode: WriterMode) {
+  switch (mode) {
+    case "draft":
+      return 900;
+    case "caption":
+      return 700;
+    case "revise":
+      return 1400;
+  }
 }
 
 function buildWriterResponseSchema(mode: WriterMode) {
@@ -450,17 +478,28 @@ function buildWriterDeveloperInstructions(input: WriterRunInput) {
     input.mode === "draft"
       ? [
           "- Devolve solo el campo draft.",
-          "- El draft debe ser usable por el equipo editorial y alineado al tipo de pieza.",
+          "- El draft debe ser texto pelado, usable para lectura directa o teleprompter.",
+          "- La primera frase debe funcionar como hook y frenar el scroll.",
+          "- Prioriza piezas cortas: apunta a menos de 40 segundos cuando aplique.",
+          "- No incluyas indicaciones de camara, edicion, tono, acotaciones, labels, emojis ni encabezados tipo 'Hook:' o 'Slide 1'.",
+          "- No escribas cierre comercial fijo, direccion ni firma en el draft salvo que el brief lo pida de forma explicita.",
         ]
       : input.mode === "caption"
         ? [
             "- Devolve solo el campo caption.",
             "- Si existe draft, usalo como contexto principal para escribir el caption.",
+            "- El caption debe complementar al draft y no repetir lo mismo con otras palabras.",
+            "- Busca otro angulo: emocion, contexto, objecion, insight o CTA, segun la pieza.",
+            "- Mantenelo compacto. Evita captions largos por defecto.",
+            "- Si cliente.bloqueCierreCaption existe, copialo textual al final del caption.",
+            "- Si cliente.bloqueCierreCaption no existe pero cliente.datosContacto si, puedes usarlo solo si suma al cierre.",
           ]
         : [
             "- Devolve revisionSummary y solo los campos que realmente deban cambiar.",
             "- Si draft no necesita cambios, omiti draft.",
             "- Si caption no necesita cambios, omiti caption.",
+            "- Si ajustas draft, mantenelo corto y teleprompter-friendly.",
+            "- Si ajustas caption, evita redundancia con el draft y respeta el bloque de cierre si existe.",
           ];
 
   return [
@@ -472,8 +511,10 @@ function buildWriterDeveloperInstructions(input: WriterRunInput) {
     "- Mantene consistencia con rubro, lineamientos, tema y objetivo comercial.",
     "- No inventes promociones, precios ni datos factuales no presentes en el contexto.",
     "- Evita repetir demasiado literal piezas similares previas.",
+    "- Respeta cliente.especificacionesContenido como regla operativa prioritaria cuando exista.",
     "- Cuando aplique, inclui un CTA claro pero natural.",
     "- Si hay input manual, priorizalo como instruccion vigente.",
+    "- Si requestedInstructions viene informado, priorizalo como ajuste puntual por encima del stub previo.",
     ...modeSpecificRules,
   ].join("\n");
 }
@@ -585,83 +626,79 @@ async function loadWriterStubContext(input: WriterRunInput) {
   };
 }
 
-function buildDraftStub(context: WriterContext) {
+function buildDraftStub(context: WriterContext, instructions?: string | null) {
   const { pieza, inputManual, piezasSimilares } = context;
-  const cliente = pieza.periodo.planComercial.cliente;
-  const tone = summarizeLine(
-    cliente.lineamiento?.tono,
-    "claro, util y consistente con la marca",
-  );
-  const audience = summarizeLine(
-    cliente.lineamiento?.audiencia,
-    "la audiencia principal definida por el cliente",
-  );
-  const theme = pieza.tema?.tema ?? "tema general del periodo";
+  const theme = pieza.tema?.tema ?? pieza.tituloTrabajo;
   const brief = summarizeLine(
     pieza.briefIndicaciones,
     "desarrollar una pieza concreta, accionable y facil de aprobar",
   );
-  const similarReference =
-    piezasSimilares[0]?.tituloTrabajo != null
-      ? `Antecedente cercano a no repetir literal: ${piezasSimilares[0].tituloTrabajo}.`
-      : "No hay antecedente similar cargado como referencia inmediata.";
-  const revisionLine = inputManual
-    ? `Ajuste puntual solicitado: ${inputManual.detalle}.`
-    : null;
-  const mutableWarning = closedPieceStates.has(pieza.estadoPieza.estado)
-    ? "La pieza ya esta cerrada, asi que este stub solo sirve como referencia y no como instruccion de edicion automatica."
-    : null;
-
-  return [
-    buildHookByPieceType(pieza.tipoPieza, pieza.tituloTrabajo),
-    `Tema central: ${theme}.`,
-    `Tono sugerido: ${tone}.`,
-    `Hablarle a: ${audience}.`,
-    `Desarrollo base: ${brief}.`,
-    similarReference,
-    revisionLine,
-    buildConversionCta(context),
-    mutableWarning,
-  ]
-    .filter((line): line is string => Boolean(line))
-    .join("\n\n");
-}
-
-function buildCaptionStub(context: WriterContext) {
-  const { pieza, inputManual } = context;
-  const cliente = pieza.periodo.planComercial.cliente;
-  const opening =
-    extractCaptionSeed(pieza.caption, pieza.draft, pieza.briefIndicaciones) ??
-    ensureSentence(pieza.tituloTrabajo);
-  const support =
-    extractCaptionSeed(pieza.briefIndicaciones, pieza.notasInternas) ??
-    `Contenido alineado a ${pieza.tema?.tema ?? "la propuesta del periodo"}.`;
-  const tone = summarizeLine(
-    cliente.lineamiento?.tono,
-    "cercano y profesional",
+  const hook = ensureSentence(
+    extractCaptionSeed(pieza.tituloTrabajo, pieza.briefIndicaciones) ??
+      pieza.tituloTrabajo,
   );
-  const inputSuffix = inputManual
-    ? ` Ajuste pedido: ${ensureSentence(collapseWhitespace(inputManual.detalle))}`
-    : "";
+  const body = ensureSentence(brief);
+  const support = ensureSentence(
+    firstNonEmpty(
+      inputManual?.detalle,
+      instructions,
+      piezasSimilares[0]?.notasInternas,
+      `Explica una sola idea fuerte sobre ${theme}`,
+    ) ?? `Explica una sola idea fuerte sobre ${theme}`,
+  );
+  const close = ensureSentence(
+    firstNonEmpty(
+      "Cierra con una invitacion simple a consultar.",
+      buildConversionCta(context),
+    ) ?? "Cierra con una invitacion simple a consultar.",
+  );
 
-  return [
-    opening,
-    support,
-    `Bajado a caption con tono ${tone}.`,
-    `${buildConversionCta(context)}${inputSuffix}`,
-  ].join(" ");
+  return [hook, body, support, close].join("\n");
 }
 
-function buildReviseStub(context: WriterContext): WriterReviseResult {
+function buildCaptionStub(context: WriterContext, instructions?: string | null) {
   const { pieza, inputManual } = context;
-  const requestedChange = inputManual?.detalle ?? "Revisar claridad, foco y CTA final.";
+  const theme = pieza.tema?.tema ?? pieza.tituloTrabajo;
+  const emotionalAngle = ensureSentence(
+    firstNonEmpty(
+      inputManual?.detalle,
+      instructions,
+      `No todo pasa por lo visible: ${theme} tambien necesita contexto, criterio profesional y seguimiento.`,
+    ) ??
+      `No todo pasa por lo visible: ${theme} tambien necesita contexto, criterio profesional y seguimiento.`,
+  );
+  const support = ensureSentence(
+    firstNonEmpty(
+      pieza.notasInternas,
+      cliente.notasEstrategicas,
+      `La idea es abrir conversacion y llevar a una consulta o primer contacto desde un angulo complementario al draft.`,
+    ) ??
+      "La idea es abrir conversacion y llevar a una consulta o primer contacto desde un angulo complementario al draft.",
+  );
+  const cta = ensureSentence(buildConversionCta(context));
+  const closingBlock = buildCaptionClosingBlock(context);
+
+  return [emotionalAngle, support, cta, closingBlock].filter(Boolean).join("\n\n");
+}
+
+function buildReviseStub(
+  context: WriterContext,
+  instructions?: string | null,
+): WriterReviseResult {
+  const { pieza, inputManual } = context;
+  const requestedChange =
+    instructions ??
+    inputManual?.detalle ??
+    "Revisar claridad, foco y CTA final.";
   const draft =
     pieza.draft != null && pieza.draft.trim().length > 0
-      ? `${pieza.draft}\n\nAjuste incorporado en stub: ${requestedChange}.`
-      : buildDraftStub(context);
+      ? `${pieza.draft}\n${ensureSentence(`Ajuste incorporado: ${requestedChange}`)}`
+      : buildDraftStub(context, requestedChange);
   const caption =
     pieza.caption != null && pieza.caption.trim().length > 0
-      ? `${pieza.caption}\n\nAjuste incorporado en stub: ${requestedChange}.`
+      ? [pieza.caption, ensureSentence(`Ajuste incorporado: ${requestedChange}`)]
+          .filter(Boolean)
+          .join("\n\n")
       : undefined;
 
   return {
@@ -681,19 +718,22 @@ export async function runWriterStub(
     case "draft":
       return parseWriterResult(
         {
-          draft: buildDraftStub(context),
+          draft: buildDraftStub(context, normalizedInput.instructions),
         },
         "draft",
       );
     case "caption":
       return parseWriterResult(
         {
-          caption: buildCaptionStub(context),
+          caption: buildCaptionStub(context, normalizedInput.instructions),
         },
         "caption",
       );
     case "revise":
-      return parseWriterResult(buildReviseStub(context), "revise");
+      return parseWriterResult(
+        buildReviseStub(context, normalizedInput.instructions),
+        "revise",
+      );
   }
 }
 
@@ -715,7 +755,7 @@ export async function runWriterWithOpenAI(
 ): Promise<WriterResult> {
   const normalizedInput = parseWriterRunInput(input);
   const context = await loadWriterStubContext(normalizedInput);
-  const payload = buildWriterContextPayload(context, normalizedInput.mode);
+  const payload = buildWriterContextPayload(context, normalizedInput);
 
   let client;
 
@@ -733,11 +773,11 @@ export async function runWriterWithOpenAI(
 
   try {
     response = await client.responses.create({
-      model: readWriterModel(),
+      model: readWriterModel(normalizedInput.mode),
       reasoning: {
         effort: readWriterReasoningEffort(),
       },
-      max_output_tokens: 2500,
+      max_output_tokens: getWriterMaxOutputTokens(normalizedInput.mode),
       input: [
         {
           role: "developer",

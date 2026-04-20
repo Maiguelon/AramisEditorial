@@ -12,6 +12,9 @@ type ClienteWithRelations = {
   activo: boolean;
   notasGenerales: string | null;
   notasEstrategicas: string | null;
+  especificacionesContenido: string | null;
+  bloqueCierreCaption: string | null;
+  datosContacto: string | null;
   rubro: {
     idRubro: number;
     rubro: string;
@@ -96,6 +99,9 @@ export function parseCreateClienteInput(raw: unknown): CreateClienteInput {
     rubro: readRequiredString(input.rubro, "rubro"),
     notasGenerales: readOptionalString(input.notasGenerales),
     notasEstrategicas: readOptionalString(input.notasEstrategicas),
+    especificacionesContenido: readOptionalString(input.especificacionesContenido),
+    bloqueCierreCaption: readOptionalString(input.bloqueCierreCaption),
+    datosContacto: readOptionalString(input.datosContacto),
     activo: readOptionalBoolean(input.activo),
     lineamiento: parseLineamiento(input.lineamiento),
   };
@@ -108,6 +114,9 @@ function toClienteListItem(cliente: ClienteWithRelations): ClienteListItem {
     activo: cliente.activo,
     notasGenerales: cliente.notasGenerales,
     notasEstrategicas: cliente.notasEstrategicas,
+    especificacionesContenido: cliente.especificacionesContenido,
+    bloqueCierreCaption: cliente.bloqueCierreCaption,
+    datosContacto: cliente.datosContacto,
     rubro: {
       idRubro: cliente.rubro.idRubro,
       rubro: cliente.rubro.rubro,
@@ -166,6 +175,9 @@ export async function createCliente(input: CreateClienteInput): Promise<ClienteL
       activo: input.activo ?? true,
       notasGenerales: input.notasGenerales,
       notasEstrategicas: input.notasEstrategicas,
+      especificacionesContenido: input.especificacionesContenido,
+      bloqueCierreCaption: input.bloqueCierreCaption,
+      datosContacto: input.datosContacto,
       rubro: {
         connectOrCreate: {
           where: { rubro: input.rubro },
@@ -209,6 +221,9 @@ export async function updateCliente(
       activo: input.activo ?? true,
       notasGenerales: input.notasGenerales,
       notasEstrategicas: input.notasEstrategicas,
+      especificacionesContenido: input.especificacionesContenido,
+      bloqueCierreCaption: input.bloqueCierreCaption,
+      datosContacto: input.datosContacto,
       rubro: {
         connectOrCreate: {
           where: { rubro: input.rubro },

@@ -19,5 +19,7 @@ export type {
   PlannerResult,
   PlannerRunInput,
   PlannerTipoPieza,
+  PlannerStoryAdapterRun,
+  PlannerWriterRun,
   RunPlannerOptions,
 } from "./types";

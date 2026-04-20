@@ -4,6 +4,8 @@ import { prisma } from "@/server/shared";
 import type {
   CreatePiezaContenidoInput,
   ListPiezasContenidoFilters,
+  PendingReviewPeriodItem,
+  PendingReviewSnapshot,
   PendingPiezaTaskItem,
   PiezaContenidoListItem,
   PiezaContenidoTipo,
@@ -256,6 +258,120 @@ function toPendingPiezaTaskItem(
   };
 }
 
+function capitalize(value: string) {
+  return value.length > 0 ? value[0].toUpperCase() + value.slice(1) : value;
+}
+
+function formatMonthLabel(value: Date) {
+  return capitalize(
+    new Intl.DateTimeFormat("es-AR", {
+      month: "long",
+      timeZone: "UTC",
+    }).format(value),
+  );
+}
+
+function formatPeriodLabel(fechaInicio: Date, fechaCierre: Date | null) {
+  if (!fechaCierre) {
+    return formatMonthLabel(fechaInicio);
+  }
+
+  const sameYear = fechaInicio.getUTCFullYear() === fechaCierre.getUTCFullYear();
+  const sameMonth = sameYear && fechaInicio.getUTCMonth() === fechaCierre.getUTCMonth();
+
+  if (sameMonth) {
+    return formatMonthLabel(fechaInicio);
+  }
+
+  if (sameYear) {
+    return `${formatMonthLabel(fechaInicio)}-${formatMonthLabel(fechaCierre)}`;
+  }
+
+  return `${formatMonthLabel(fechaInicio)} ${fechaInicio.getUTCFullYear()}-${formatMonthLabel(
+    fechaCierre,
+  )} ${fechaCierre.getUTCFullYear()}`;
+}
+
+function toPendingReviewPeriodItem(
+  piezaGroup: PendingPiezaWithRelations[],
+): PendingReviewPeriodItem {
+  const firstPiece = piezaGroup[0];
+  const fechas = piezaGroup
+    .map((pieza) => pieza.fechaPlanificada)
+    .filter((fecha): fecha is Date => fecha !== null);
+  const fechaCierre =
+    fechas.length > 0
+      ? fechas.reduce((latest, current) =>
+          current.getTime() > latest.getTime() ? current : latest,
+        )
+      : null;
+  const piezasRevisadas = piezaGroup.filter(
+    (pieza) => pieza.estadoPieza.estado === "lista_interna",
+  ).length;
+  const piezasPendientes = piezaGroup.filter((pieza) =>
+    ["draft", "con_cambios"].includes(pieza.estadoPieza.estado),
+  ).length;
+  const firstPendingTask =
+    piezaGroup.find((pieza) => ["draft", "con_cambios"].includes(pieza.estadoPieza.estado)) ??
+    null;
+
+  return {
+    idPeriodo: firstPiece.periodo.idPeriodo,
+    fechaInicio: firstPiece.periodo.fechaInicio.toISOString(),
+    fechaCierre: toOptionalIsoString(fechaCierre),
+    etiquetaPeriodo: formatPeriodLabel(firstPiece.periodo.fechaInicio, fechaCierre),
+    totalPiezas: piezaGroup.length,
+    piezasRevisadas,
+    piezasPendientes,
+    firstPendingTaskId: firstPendingTask?.idPieza ?? null,
+    cliente: {
+      idCliente: firstPiece.periodo.planComercial.cliente.idCliente,
+      nombre: firstPiece.periodo.planComercial.cliente.nombre,
+    },
+  };
+}
+
+async function listReviewablePiezas() {
+  return prisma.piezaContenido.findMany({
+    where: {
+      estadoPieza: {
+        estado: {
+          in: ["draft", "con_cambios", "lista_interna"],
+        },
+      },
+    },
+    include: {
+      estadoPieza: {
+        select: {
+          idEstadoPieza: true,
+          estado: true,
+        },
+      },
+      periodo: {
+        select: {
+          idPeriodo: true,
+          fechaInicio: true,
+          planComercial: {
+            select: {
+              cliente: {
+                select: {
+                  idCliente: true,
+                  nombre: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [
+      { periodo: { fechaInicio: "desc" } },
+      { ordenCalendario: "asc" },
+      { idPieza: "asc" },
+    ],
+  });
+}
+
 export function parseListPiezasContenidoFilters(
   rawIdPeriodo: string | null,
 ): ListPiezasContenidoFilters {
@@ -414,46 +530,38 @@ export async function listPiezasContenidoByPeriodo(
 }
 
 export async function listPendingPiezasForReview(): Promise<PendingPiezaTaskItem[]> {
-  const piezas = await prisma.piezaContenido.findMany({
-    where: {
-      estadoPieza: {
-        estado: {
-          in: ["draft", "con_cambios"],
-        },
-      },
-    },
-    include: {
-      estadoPieza: {
-        select: {
-          idEstadoPieza: true,
-          estado: true,
-        },
-      },
-      periodo: {
-        select: {
-          idPeriodo: true,
-          fechaInicio: true,
-          planComercial: {
-            select: {
-              cliente: {
-                select: {
-                  idCliente: true,
-                  nombre: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    orderBy: [
-      { periodo: { fechaInicio: "desc" } },
-      { ordenCalendario: "asc" },
-      { idPieza: "asc" },
-    ],
-  });
+  const snapshot = await listPendingReviewSnapshot();
+  return snapshot.pendingTasks;
+}
 
-  return piezas.map((pieza) => toPendingPiezaTaskItem(pieza));
+export async function listPendingReviewSnapshot(): Promise<PendingReviewSnapshot> {
+  const piezas = await listReviewablePiezas();
+  const pendingTasks = piezas
+    .filter((pieza) => ["draft", "con_cambios"].includes(pieza.estadoPieza.estado))
+    .map((pieza) => toPendingPiezaTaskItem(pieza));
+
+  const piecesByPeriodo = new Map<number, PendingPiezaWithRelations[]>();
+
+  for (const pieza of piezas) {
+    const current = piecesByPeriodo.get(pieza.periodo.idPeriodo) ?? [];
+    current.push(pieza);
+    piecesByPeriodo.set(pieza.periodo.idPeriodo, current);
+  }
+
+  const periodItems = Array.from(piecesByPeriodo.values())
+    .map((piezaGroup) => toPendingReviewPeriodItem(piezaGroup))
+    .sort(
+      (left, right) =>
+        new Date(right.fechaInicio).getTime() - new Date(left.fechaInicio).getTime(),
+    );
+
+  return {
+    pendingTasks,
+    pendingPeriods: periodItems.filter((periodo) => periodo.piezasPendientes > 0),
+    completedPeriods: periodItems.filter(
+      (periodo) => periodo.piezasPendientes === 0 && periodo.piezasRevisadas > 0,
+    ),
+  };
 }
 
 async function findDraftStateId() {

@@ -37,6 +37,9 @@ model Cliente {
   activo            Boolean             @default(true)
   notasGenerales    String?             @map("notas_generales") @db.Text
   notasEstrategicas String?             @map("notas_estrategicas") @db.Text
+  especificacionesContenido String?     @map("especificaciones_contenido") @db.Text
+  bloqueCierreCaption      String?      @map("bloque_cierre_caption") @db.Text
+  datosContacto            String?      @map("datos_contacto") @db.Text
   rubro             Rubro               @relation(fields: [idRubro], references: [idRubro], onDelete: Restrict)
   lineamiento       LineamientoCliente?
   planesComerciales PlanComercial[]
