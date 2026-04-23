@@ -1,5 +1,6 @@
 export {
   applyPlannerResult,
+  applyPlannerResultAndHydrate,
   parsePlannerResult,
   parsePlannerRunInput,
   PlannerContractError,

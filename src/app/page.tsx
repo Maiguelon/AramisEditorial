@@ -3,6 +3,10 @@ import {
   type InputManualListItem,
 } from "@/server/modules/input-manual";
 import {
+  listPlanesComerciales,
+  type PlanComercialListItem,
+} from "@/server/modules/plan-comercial";
+import {
   listPeriodosEditoriales,
   type PeriodoEditorialListItem,
 } from "@/server/modules/periodo-editorial";
@@ -20,6 +24,7 @@ export const dynamic = "force-dynamic";
 type DashboardData = {
   periodos: PeriodoEditorialListItem[];
   inputs: InputManualListItem[];
+  activePlans: PlanComercialListItem[];
   initialPiezas: PiezaContenidoListItem[];
   initialPeriodoId: number | null;
   pendingTasks: PendingPiezaTaskItem[];
@@ -28,9 +33,10 @@ type DashboardData = {
 };
 
 async function loadDashboardData(): Promise<DashboardData> {
-  const [periodos, inputs, reviewSnapshot] = await Promise.all([
+  const [periodos, inputs, plans, reviewSnapshot] = await Promise.all([
     listPeriodosEditoriales(),
     listInputsManuales(),
+    listPlanesComerciales(),
     listPendingReviewSnapshot(),
   ]);
 
@@ -43,6 +49,7 @@ async function loadDashboardData(): Promise<DashboardData> {
   return {
     periodos,
     inputs,
+    activePlans: plans.filter((plan) => plan.activo),
     initialPiezas,
     initialPeriodoId,
     pendingTasks: reviewSnapshot.pendingTasks,

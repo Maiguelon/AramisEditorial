@@ -215,6 +215,19 @@ function collapseWhitespace(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
 
+function summarizeLine(value: string | null | undefined, fallback: string) {
+  const compact = firstNonEmpty(value, fallback);
+
+  if (!compact) {
+    return fallback;
+  }
+
+  const collapsed = collapseWhitespace(compact);
+  const firstSentence = collapsed.match(/[^.!?]+[.!?]?/)?.[0]?.trim();
+
+  return firstSentence && firstSentence.length > 0 ? firstSentence : fallback;
+}
+
 function ensureSentence(value: string) {
   const trimmed = value.trim();
 
@@ -658,6 +671,7 @@ function buildDraftStub(context: WriterContext, instructions?: string | null) {
 
 function buildCaptionStub(context: WriterContext, instructions?: string | null) {
   const { pieza, inputManual } = context;
+  const cliente = pieza.periodo.planComercial.cliente;
   const theme = pieza.tema?.tema ?? pieza.tituloTrabajo;
   const emotionalAngle = ensureSentence(
     firstNonEmpty(

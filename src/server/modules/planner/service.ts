@@ -1,4 +1,5 @@
 import { TipoPieza as PrismaTipoPieza } from "@/generated/prisma/client";
+import { extractPeriodPieceTarget } from "@/lib/period-piece-target";
 import {
   getOpenAIClient,
   normalizeOpenAIError,
@@ -555,6 +556,115 @@ function chooseNextTipoPieza(
   return counts.post <= counts.reel ? "post" : "reel";
 }
 
+function resolvePiecePlanTargets(periodo: {
+  observaciones: string | null;
+  planComercial: {
+    cantidadPosts: number;
+    cantidadReels: number;
+  };
+}) {
+  const basePosts = Math.max(periodo.planComercial.cantidadPosts, 0);
+  const baseReels = Math.max(periodo.planComercial.cantidadReels, 0);
+  const baseTotal = basePosts + baseReels;
+  const customTotal = extractPeriodPieceTarget(periodo.observaciones);
+
+  if (customTotal == null) {
+    return {
+      total: baseTotal,
+      posts: basePosts,
+      reels: baseReels,
+      customTotal: null,
+    };
+  }
+
+  if (baseTotal === 0) {
+    return {
+      total: customTotal,
+      posts: customTotal,
+      reels: 0,
+      customTotal,
+    };
+  }
+
+  const weightedTargets = [
+    {
+      key: "post" as const,
+      base: basePosts,
+      exact: (customTotal * basePosts) / baseTotal,
+      count: 0,
+    },
+    {
+      key: "reel" as const,
+      base: baseReels,
+      exact: (customTotal * baseReels) / baseTotal,
+      count: 0,
+    },
+  ];
+
+  let assigned = 0;
+
+  for (const target of weightedTargets) {
+    if (target.base <= 0) {
+      target.count = 0;
+      continue;
+    }
+
+    target.count = Math.floor(target.exact);
+    assigned += target.count;
+  }
+
+  const positiveTargets = weightedTargets.filter((target) => target.base > 0);
+
+  if (customTotal >= positiveTargets.length) {
+    for (const target of positiveTargets) {
+      if (target.count === 0) {
+        target.count = 1;
+        assigned += 1;
+      }
+    }
+  }
+
+  while (assigned > customTotal) {
+    const reducibleTarget = [...weightedTargets]
+      .sort((left, right) => right.count - left.count)
+      .find((target) => target.count > (customTotal >= positiveTargets.length && target.base > 0 ? 1 : 0));
+
+    if (!reducibleTarget) {
+      break;
+    }
+
+    reducibleTarget.count -= 1;
+    assigned -= 1;
+  }
+
+  while (assigned < customTotal) {
+    const nextTarget = [...weightedTargets]
+      .sort((left, right) => {
+        const remainderDiff =
+          right.exact - right.count - (left.exact - left.count);
+
+        if (remainderDiff !== 0) {
+          return remainderDiff;
+        }
+
+        return right.base - left.base;
+      })[0];
+
+    nextTarget.count += 1;
+    assigned += 1;
+  }
+
+  const posts = weightedTargets.find((target) => target.key === "post")?.count ?? 0;
+  const reels = weightedTargets.find((target) => target.key === "reel")?.count ?? 0;
+
+  return {
+    total: customTotal,
+    posts,
+    reels,
+    customTotal,
+  };
+}
+
 function chooseNextTema(
   temas: Array<{ idTema: number; tema: string }>,
   currentPieces: Array<{ idTema: number | null }>,
@@ -801,6 +911,7 @@ function buildPlannerContextPayload(
   input: PlannerRunInput,
 ) {
   const { periodo, plannerInput, recentPieces, temas } = context;
+  const pieceTargets = resolvePiecePlanTargets(periodo);
 
   return {
     periodo: {
@@ -812,8 +923,12 @@ function buildPlannerContextPayload(
     },
     planComercial: {
       idPlanComercial: periodo.planComercial.idPlanComercial,
-      cantidadPosts: periodo.planComercial.cantidadPosts,
-      cantidadReels: periodo.planComercial.cantidadReels,
+      cantidadPosts: pieceTargets.posts,
+      cantidadReels: pieceTargets.reels,
+      cantidadPostsBase: periodo.planComercial.cantidadPosts,
+      cantidadReelsBase: periodo.planComercial.cantidadReels,
+      cantidadPiezasObjetivo: pieceTargets.total,
+      cantidadPiezasOverride: pieceTargets.customTotal,
       incluyePauta: periodo.planComercial.incluyePauta,
       activo: periodo.planComercial.activo,
     },
@@ -1111,6 +1226,7 @@ function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
 function buildInitialPlanStubResult(context: Awaited<ReturnType<typeof loadPlannerStubContext>>) {
   const { periodo, recentPieces, temas } = context;
   const existingPieces = periodo.piezas;
+  const pieceTargets = resolvePiecePlanTargets(periodo);
 
   if (existingPieces.length > 0) {
     return parsePlannerResult({
@@ -1121,9 +1237,7 @@ function buildInitialPlanStubResult(context: Awaited<ReturnType<typeof loadPlann
   }
 
   const targetOperations: PlannerOperation[] = [];
-  const totalToCreate =
-    Math.max(periodo.planComercial.cantidadPosts, 0) +
-    Math.max(periodo.planComercial.cantidadReels, 0);
+  const totalToCreate = pieceTargets.total;
 
   for (let index = 0; index < totalToCreate; index += 1) {
     const tipoPieza = chooseNextTipoPieza(
@@ -1134,8 +1248,8 @@ function buildInitialPlanStubResult(context: Awaited<ReturnType<typeof loadPlann
           ): operation is CreatePieceOperation => operation.action === "create_piece",
         )
         .map((operation) => ({ tipoPieza: operation.tipoPieza })),
-      periodo.planComercial.cantidadPosts,
-      periodo.planComercial.cantidadReels,
+      pieceTargets.posts,
+      pieceTargets.reels,
     );
     const tema = chooseNextTema(
       temas,
@@ -1179,9 +1293,8 @@ function buildInitialPlanStubOperationsFromExisting(
 ) {
   const { periodo, recentPieces, temas } = context;
   const targetOperations: PlannerOperation[] = [];
-  const totalToCreate =
-    Math.max(periodo.planComercial.cantidadPosts, 0) +
-    Math.max(periodo.planComercial.cantidadReels, 0);
+  const pieceTargets = resolvePiecePlanTargets(periodo);
+  const totalToCreate = pieceTargets.total;
 
   for (let index = 0; index < totalToCreate; index += 1) {
     const tipoPieza = chooseNextTipoPieza(
@@ -1192,8 +1305,8 @@ function buildInitialPlanStubOperationsFromExisting(
           ): operation is CreatePieceOperation => operation.action === "create_piece",
         )
         .map((operation) => ({ tipoPieza: operation.tipoPieza })),
-      periodo.planComercial.cantidadPosts,
-      periodo.planComercial.cantidadReels,
+      pieceTargets.posts,
+      pieceTargets.reels,
     );
     const tema = chooseNextTema(
       temas,
@@ -1228,6 +1341,7 @@ function buildInitialPlanStubOperationsFromExisting(
 
 function buildReplanStubResult(context: Awaited<ReturnType<typeof loadPlannerStubContext>>) {
   const { periodo, plannerInput, recentPieces, temas } = context;
+  const pieceTargets = resolvePiecePlanTargets(periodo);
   const mutablePiece = selectMutablePiece(periodo.piezas);
   const selectedTheme = chooseNextTema(temas, periodo.piezas, recentPieces);
   const nextOrder = nextOrderFromPieces(periodo.piezas);
@@ -1252,8 +1366,8 @@ function buildReplanStubResult(context: Awaited<ReturnType<typeof loadPlannerStu
           buildStubCreateOperation({
             tipoPieza: chooseNextTipoPieza(
               periodo.piezas,
-              periodo.planComercial.cantidadPosts,
-              periodo.planComercial.cantidadReels,
+              pieceTargets.posts,
+              pieceTargets.reels,
             ),
             tema: selectedTheme,
             ordenCalendario: nextOrder,
@@ -1356,6 +1470,7 @@ export async function runPlannerStub(
 
   if (normalizedInput.instructions) {
     const { periodo, recentPieces, temas } = context;
+    const pieceTargets = resolvePiecePlanTargets(periodo);
     const mutablePieces = periodoMutablePieces(periodo.piezas);
     const requestedType = detectTipoPiezaFromInstructions(normalizedInput.instructions);
     const instruction = normalizedInput.instructions;
@@ -1383,8 +1498,8 @@ export async function runPlannerStub(
         requestedType ??
         chooseNextTipoPieza(
           periodo.piezas,
-          periodo.planComercial.cantidadPosts,
-          periodo.planComercial.cantidadReels,
+          pieceTargets.posts,
+          pieceTargets.reels,
         );
 
       return parsePlannerResult({
@@ -1787,14 +1902,20 @@ export async function applyPlannerResult(
   };
 }
 
-export async function runPlannerAndPersist(
-  input: PlannerRunInput,
-  options: RunPlannerOptions = {},
+const nonHydratablePieceStates = new Set([
+  "descartada",
+  "reprogramada",
+  "lista_interna",
+  "aprobada",
+  "publicada",
+]);
+
+async function hydratePlannerExecution(
+  execution: PlannerExecutionResult,
+  options: Pick<RunPlannerOptions, "writerProvider" | "storyAdapterProvider"> = {},
 ): Promise<PlannerExecutionResult> {
-  const result = await runPlanner(input, options);
-  const execution = await applyPlannerResult(input, result);
   const writablePieces = execution.pieces.filter(
-    (piece) => piece.estado !== "descartada",
+    (piece) => !nonHydratablePieceStates.has(piece.estado),
   );
   const writerRuns: PlannerWriterRun[] = [];
   const storyAdapterRuns: PlannerStoryAdapterRun[] = [];
@@ -1873,4 +1994,22 @@ export async function runPlannerAndPersist(
     writerRuns,
     storyAdapterRuns,
   };
+}
+
+export async function runPlannerAndPersist(
+  input: PlannerRunInput,
+  options: RunPlannerOptions = {},
+): Promise<PlannerExecutionResult> {
+  const result = await runPlanner(input, options);
+  const execution = await applyPlannerResult(input, result);
+  return hydratePlannerExecution(execution, options);
+}
+
+export async function applyPlannerResultAndHydrate(
+  input: PlannerRunInput,
+  result: PlannerResult,
+  options: Pick<RunPlannerOptions, "writerProvider" | "storyAdapterProvider"> = {},
+): Promise<PlannerExecutionResult> {
+  const execution = await applyPlannerResult(input, result);
+  return hydratePlannerExecution(execution, options);
 }

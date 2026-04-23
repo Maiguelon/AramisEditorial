@@ -1,12 +1,26 @@
 import { NextResponse } from "next/server";
 
 import {
-  applyPlannerResult,
+  applyPlannerResultAndHydrate,
   PlannerContractError,
   PlannerExecutionError,
   parsePlannerResult,
   parsePlannerRunInput,
 } from "@/server/modules/planner";
+
+function parseProvider(value: unknown): "stub" | "openai" | undefined {
+  if (value == null) {
+    return undefined;
+  }
+
+  if (value === "stub" || value === "openai") {
+    return value;
+  }
+
+  throw new PlannerContractError(
+    "El campo 'provider' debe ser 'stub' o 'openai'.",
+  );
+}
 
 function parseApplyPayload(raw: unknown) {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
@@ -22,6 +36,7 @@ function parseApplyPayload(raw: unknown) {
   return {
     input: parsePlannerRunInput(payload.input),
     result: parsePlannerResult(payload.result),
+    provider: parseProvider(payload.provider),
   };
 }
 
@@ -29,7 +44,14 @@ export async function POST(request: Request) {
   try {
     const rawPayload = await request.json();
     const payload = parseApplyPayload(rawPayload);
-    const result = await applyPlannerResult(payload.input, payload.result);
+    const result = await applyPlannerResultAndHydrate(
+      payload.input,
+      payload.result,
+      {
+        writerProvider: payload.provider,
+        storyAdapterProvider: payload.provider,
+      },
+    );
 
     return NextResponse.json({ data: result }, { status: 200 });
   } catch (error) {
