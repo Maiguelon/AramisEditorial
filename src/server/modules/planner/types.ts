@@ -30,6 +30,7 @@ export type CreatePieceOperation = {
   briefIndicaciones?: string | null;
   ordenCalendario?: number | null;
   fechaPlanificada?: string | null;
+  generateHistorias: boolean;
   reason: string;
 };
 
@@ -43,6 +44,7 @@ export type UpdatePieceOperation = {
   briefIndicaciones?: string | null;
   ordenCalendario?: number | null;
   fechaPlanificada?: string | null;
+  generateHistorias: boolean;
   reason: string;
 };
 
@@ -86,6 +88,7 @@ export type PlannerExecutionResult = {
   result: PlannerResult;
   pieces: PlannerPersistedPiece[];
   appliedInputId: number | null;
+  storyTargetPieceIds?: number[];
   writerRuns?: PlannerWriterRun[];
   storyAdapterRuns?: PlannerStoryAdapterRun[];
 };

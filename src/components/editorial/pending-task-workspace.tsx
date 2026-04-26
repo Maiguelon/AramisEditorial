@@ -3,7 +3,6 @@ import type {
 } from "@/server/modules/pieza-contenido";
 
 import {
-  getTaskDisplayLabel,
   truncate,
   type RegenerationField,
   type TaskFormState,
@@ -28,9 +27,17 @@ type PendingTaskWorkspaceProps = {
   regenBusyField: RegenerationField | null;
   recreatePieceOpen: boolean;
   recreatePiecePrompt: string;
+  isCreatingPeriodoPlan: boolean;
   rebuildPrompt: string;
   rebuildProposalSummary: string | null;
-  rebuildProposalOperations: Array<{ action: string; reason: string; label: string }>;
+  rebuildProposalOperations: Array<{
+    index: number;
+    action: string;
+    reason: string;
+    label: string;
+    canGenerateHistorias: boolean;
+    generateHistorias: boolean;
+  }>;
   rebuildComposerOpen: boolean;
   actionBusy: string | null;
   onSelectTaskById: (taskId: number) => void;
@@ -44,6 +51,7 @@ type PendingTaskWorkspaceProps = {
   onRecreatePiecePromptChange: (value: string) => void;
   onRecreatePiece: () => void;
   onRebuildPromptChange: (value: string) => void;
+  onToggleRebuildOperationHistorias: (index: number) => void;
   onToggleRebuildComposer: () => void;
   onPreviewRebuild: () => void;
   onApplyRebuild: () => void;
@@ -100,14 +108,28 @@ function RegenerationBox({
   );
 }
 
-function formatPieceChipLabel(tipoPieza: string, index: number) {
+function formatPieceType(tipoPieza: string) {
   const normalized = tipoPieza.trim().toLowerCase();
-  const displayType =
-    normalized.length > 0
-      ? `${normalized.charAt(0).toUpperCase()}${normalized.slice(1)}`
-      : "Pieza";
 
-  return `${displayType} ${index + 1}`;
+  return normalized.length > 0
+    ? `${normalized.charAt(0).toUpperCase()}${normalized.slice(1)}`
+    : "Pieza";
+}
+
+function buildPieceLabels(
+  pieces: Array<{ idPieza: number; tipoPieza: string; tituloTrabajo: string }>,
+) {
+  const countsByType = new Map<string, number>();
+
+  return new Map(
+    pieces.map((piece) => {
+      const pieceType = formatPieceType(piece.tipoPieza);
+      const nextCount = (countsByType.get(pieceType) ?? 0) + 1;
+      countsByType.set(pieceType, nextCount);
+
+      return [piece.idPieza, `${pieceType} ${nextCount}`];
+    }),
+  );
 }
 
 export function PendingTaskWorkspace({
@@ -125,6 +147,7 @@ export function PendingTaskWorkspace({
   regenBusyField,
   recreatePieceOpen,
   recreatePiecePrompt,
+  isCreatingPeriodoPlan,
   rebuildPrompt,
   rebuildProposalSummary,
   rebuildProposalOperations,
@@ -141,11 +164,15 @@ export function PendingTaskWorkspace({
   onRecreatePiecePromptChange,
   onRecreatePiece,
   onRebuildPromptChange,
+  onToggleRebuildOperationHistorias,
   onToggleRebuildComposer,
   onPreviewRebuild,
   onApplyRebuild,
   onSaveTask,
 }: PendingTaskWorkspaceProps) {
+  const periodPieceLabels = buildPieceLabels(periodPieces);
+  const selectedTaskLabels = buildPieceLabels(selectedPeriodTasks);
+
   return (
     <section className="panel pending-workspace">
       <div className="workspace-period-shell">
@@ -160,13 +187,20 @@ export function PendingTaskWorkspace({
             disabled={!hasSelectedPeriodo}
             onClick={onToggleRebuildComposer}
           >
-            {rebuildComposerOpen ? "Cerrar recreacion" : "Recrear periodo"}
+            {rebuildComposerOpen
+              ? isCreatingPeriodoPlan
+                ? "Cerrar creacion"
+                : "Cerrar recreacion"
+              : isCreatingPeriodoPlan
+                ? "Crear plan"
+                : "Recrear periodo"}
           </button>
         </div>
 
         <div className="workspace-piece-strip">
-          {periodPieces.map((pieza, index) => {
+          {periodPieces.map((pieza) => {
             const isSelected = selectedTask?.idPieza === pieza.idPieza;
+            const pieceLabel = periodPieceLabels.get(pieza.idPieza) ?? "Pieza";
 
             return (
               <button
@@ -177,7 +211,7 @@ export function PendingTaskWorkspace({
                 }`}
                 onClick={() => onSelectTaskById(pieza.idPieza)}
               >
-                <strong>{formatPieceChipLabel(pieza.tipoPieza, index)}</strong>
+                <strong>{pieceLabel}</strong>
                 <span>{truncate(pieza.tituloTrabajo, 44)}</span>
               </button>
             );
@@ -194,10 +228,13 @@ export function PendingTaskWorkspace({
         {rebuildComposerOpen ? (
           <div className="workspace-rebuild-box">
             <div className="workspace-rebuild-copy">
-              <strong>Recrear periodo</strong>
+              <strong>
+                {isCreatingPeriodoPlan ? "Crear plan" : "Recrear periodo"}
+              </strong>
               <p>
-                Esto relanza el planner y vuelve a hidratar contenidos del bloque.
-                Revisa el pedido antes de continuar.
+                {isCreatingPeriodoPlan
+                  ? "Esto lanza el planner e hidrata contenidos para el bloque. Revisa el pedido antes de continuar."
+                  : "Esto relanza el planner y vuelve a hidratar contenidos del bloque. Revisa el pedido antes de continuar."}
               </p>
             </div>
             <textarea
@@ -210,27 +247,61 @@ export function PendingTaskWorkspace({
               <button
                 className="mini-action"
                 type="button"
-                disabled={!rebuildPrompt.trim() || actionBusy === "rebuild-preview"}
-                onClick={onPreviewRebuild}
+                disabled={
+                  actionBusy === "rebuild-preview" ||
+                  actionBusy === "rebuild-apply"
+                }
+                onClick={onToggleRebuildComposer}
               >
-                {actionBusy === "rebuild-preview" ? "Proponiendo..." : "Validar cambio"}
+                Cancelar
               </button>
-              <button
-                className="mini-action mini-action-primary"
-                type="button"
-                disabled={rebuildProposalSummary == null || actionBusy === "rebuild-apply"}
-                onClick={onApplyRebuild}
-              >
-                {actionBusy === "rebuild-apply" ? "Aplicando..." : "Relanzar bloque"}
-              </button>
+              {rebuildProposalSummary == null ? (
+                <button
+                  className="mini-action mini-action-primary"
+                  type="button"
+                  disabled={
+                    !rebuildPrompt.trim() || actionBusy === "rebuild-preview"
+                  }
+                  onClick={onPreviewRebuild}
+                >
+                  {actionBusy === "rebuild-preview"
+                    ? "Generando plan..."
+                    : "Generar plan"}
+                </button>
+              ) : (
+                <button
+                  className="mini-action mini-action-primary"
+                  type="button"
+                  disabled={actionBusy === "rebuild-apply"}
+                  onClick={onApplyRebuild}
+                >
+                  {actionBusy === "rebuild-apply"
+                    ? "Guardando..."
+                    : "Guardar plan y generar contenido"}
+                </button>
+              )}
             </div>
             {rebuildProposalSummary ? (
               <div className="workspace-rebuild-preview">
                 <strong>{rebuildProposalSummary}</strong>
                 <div className="workspace-rebuild-preview-list">
-                  {rebuildProposalOperations.map((operation, index) => (
-                    <article key={`${operation.action}-${index}`}>
-                      <strong>{operation.label}</strong>
+                  {rebuildProposalOperations.map((operation) => (
+                    <article key={`${operation.action}-${operation.index}`}>
+                      <div className="workspace-rebuild-operation-head">
+                        <strong>{operation.label}</strong>
+                        {operation.canGenerateHistorias ? (
+                          <label className="story-generation-toggle">
+                            <input
+                              type="checkbox"
+                              checked={operation.generateHistorias}
+                              onChange={() =>
+                                onToggleRebuildOperationHistorias(operation.index)
+                              }
+                            />
+                            <span>Historias</span>
+                          </label>
+                        ) : null}
+                      </div>
                       <p>{operation.reason}</p>
                     </article>
                   ))}
@@ -266,9 +337,12 @@ export function PendingTaskWorkspace({
                 value={selectedTask.idPieza}
                 onChange={(event) => onSelectTaskById(Number(event.target.value))}
               >
-                {selectedPeriodTasks.map((task, index) => (
+                {selectedPeriodTasks.map((task) => (
                   <option key={task.idPieza} value={task.idPieza}>
-                    {getTaskDisplayLabel(task, index)}
+                    {periodPieceLabels.get(task.idPieza) ??
+                      selectedTaskLabels.get(task.idPieza) ??
+                      "Pieza"}
+                    : {truncate(task.tituloTrabajo, 54)}
                   </option>
                 ))}
               </select>

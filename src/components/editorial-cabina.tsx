@@ -39,7 +39,8 @@ export function EditorialCabina(props: EditorialCabinaProps) {
         createPeriodPlanId={controller.createPeriodPlanId}
         createPeriodStartDate={controller.createPeriodStartDate}
         keepPlanPieceCount={controller.keepPlanPieceCount}
-        customPieceCount={controller.customPieceCount}
+        customPostCount={controller.customPostCount}
+        customReelCount={controller.customReelCount}
         actionBusy={controller.actionBusy}
         onSelectPendingPeriod={(period) => {
           void controller.handleSelectReviewPeriod(period);
@@ -49,7 +50,8 @@ export function EditorialCabina(props: EditorialCabinaProps) {
         onCreatePeriodPlanChange={controller.handleCreatePeriodPlanChange}
         onCreatePeriodStartDateChange={controller.setCreatePeriodStartDate}
         onKeepPlanPieceCountChange={controller.setKeepPlanPieceCount}
-        onCustomPieceCountChange={controller.setCustomPieceCount}
+        onCustomPostCountChange={controller.setCustomPostCount}
+        onCustomReelCountChange={controller.setCustomReelCount}
         onCreatePeriod={() => {
           void controller.createPeriodo();
         }}
@@ -69,10 +71,11 @@ export function EditorialCabina(props: EditorialCabinaProps) {
               ? `${controller.selectedPeriodo.planComercial.cliente.nombre} - ${formatDate(controller.selectedPeriodo.fechaInicio)}`
               : null
         }
-        periodPieces={controller.piezas.map((pieza) => ({
+        periodPieces={controller.visiblePiezas.map((pieza) => ({
           idPieza: pieza.idPieza,
           tipoPieza: pieza.tipoPieza,
           tituloTrabajo: pieza.tituloTrabajo,
+          estado: pieza.estado.estado,
         }))}
         taskForm={controller.taskForm}
         regenFieldOpen={controller.regenFieldOpen}
@@ -80,14 +83,27 @@ export function EditorialCabina(props: EditorialCabinaProps) {
         regenBusyField={controller.regenBusyField}
         recreatePieceOpen={controller.recreatePieceOpen}
         recreatePiecePrompt={controller.recreatePiecePrompt}
+        isCreatingPeriodoPlan={controller.isCreatingPeriodoPlan}
         rebuildPrompt={controller.rebuildPrompt}
         rebuildProposalSummary={controller.rebuildProposal?.summary ?? null}
         rebuildProposalOperations={
-          controller.rebuildProposal?.operations.map((operation) => ({
-            action: operation.action,
-            reason: operation.reason,
-            label: describePlannerOperation(operation),
-          })) ?? []
+          controller.rebuildProposal?.operations.map((operation, index) => {
+            const canGenerateHistorias =
+              operation.action === "create_piece" ||
+              operation.action === "update_piece";
+
+            return {
+              index,
+              action: operation.action,
+              reason: operation.reason,
+              label: describePlannerOperation(operation),
+              canGenerateHistorias,
+              generateHistorias: canGenerateHistorias
+                ? (controller.rebuildStorySelections[index] ??
+                  operation.generateHistorias)
+                : false,
+            };
+          }) ?? []
         }
         rebuildComposerOpen={controller.rebuildComposerOpen}
         actionBusy={controller.actionBusy}
@@ -106,9 +122,10 @@ export function EditorialCabina(props: EditorialCabinaProps) {
           void controller.recreatePiece();
         }}
         onRebuildPromptChange={controller.setRebuildPrompt}
-        onToggleRebuildComposer={() =>
-          controller.setRebuildComposerOpen(!controller.rebuildComposerOpen)
+        onToggleRebuildOperationHistorias={
+          controller.toggleRebuildOperationHistorias
         }
+        onToggleRebuildComposer={controller.toggleRebuildComposer}
         onPreviewRebuild={() => {
           void controller.previewRebuildPeriodo();
         }}

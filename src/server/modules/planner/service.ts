@@ -1,5 +1,8 @@
 import { TipoPieza as PrismaTipoPieza } from "@/generated/prisma/client";
-import { extractPeriodPieceTarget } from "@/lib/period-piece-target";
+import {
+  extractPeriodPieceMixTarget,
+  extractPeriodPieceTarget,
+} from "@/lib/period-piece-target";
 import {
   getOpenAIClient,
   normalizeOpenAIError,
@@ -119,6 +122,18 @@ function readOptionalNullableString(value: unknown, fieldName: string) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function readOptionalBoolean(value: unknown, fieldName: string) {
+  if (value === undefined || value == null) {
+    return undefined;
+  }
+
+  if (typeof value !== "boolean") {
+    throw new PlannerContractError(`El campo '${fieldName}' debe ser boolean.`);
+  }
+
+  return value;
+}
+
 function readOptionalNullablePositiveOrder(value: unknown, fieldName: string) {
   if (value === undefined) {
     return undefined;
@@ -204,6 +219,56 @@ function parsePlannerTipoPieza(
   return normalized as PlannerTipoPieza;
 }
 
+function shouldRecommendHistorias(params: {
+  tipoPieza?: PlannerTipoPieza | null;
+  tituloTrabajo?: string | null;
+  briefIndicaciones?: string | null;
+  reason?: string | null;
+  emphasizeConversion?: boolean;
+}) {
+  if (params.tipoPieza === "story") {
+    return false;
+  }
+
+  if (params.emphasizeConversion) {
+    return true;
+  }
+
+  const primaryText = [params.tituloTrabajo, params.briefIndicaciones]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  const storyFriendlyTerms = [
+    "antes",
+    "despues",
+    "después",
+    "caso",
+    "testimonio",
+    "recorrido",
+    "avance",
+    "obra",
+    "evento",
+    "jornada",
+    "visita",
+    "consulta",
+    "duda",
+    "mito",
+    "paso",
+    "proceso",
+    "conversion",
+    "conversión",
+    "cta",
+    "promocion",
+    "promoción",
+  ];
+
+  if (storyFriendlyTerms.some((term) => primaryText.includes(term))) {
+    return true;
+  }
+
+  return params.tipoPieza === "reel";
+}
+
 function readRequiredNull(value: unknown, fieldName: string) {
   if (value !== null) {
     throw new PlannerContractError(`El campo '${fieldName}' debe ser null.`);
@@ -231,6 +296,16 @@ function parseCreatePieceOperation(
   index: number,
 ): CreatePieceOperation {
   const prefix = `operations[${index}]`;
+  const tipoPieza = parsePlannerTipoPieza(raw.tipoPieza, `${prefix}.tipoPieza`);
+  const tituloTrabajo = readRequiredString(
+    raw.tituloTrabajo,
+    `${prefix}.tituloTrabajo`,
+  );
+  const briefIndicaciones = readOptionalNullableString(
+    raw.briefIndicaciones,
+    `${prefix}.briefIndicaciones`,
+  );
+  const reason = readRequiredString(raw.reason, `${prefix}.reason`);
 
   return {
     action: "create_piece",
@@ -239,13 +314,10 @@ function parseCreatePieceOperation(
       raw.replacementForPieceId,
       `${prefix}.replacementForPieceId`,
     ),
-    tipoPieza: parsePlannerTipoPieza(raw.tipoPieza, `${prefix}.tipoPieza`),
+    tipoPieza,
     idTema: readOptionalNullablePositiveInt(raw.idTema, `${prefix}.idTema`),
-    tituloTrabajo: readRequiredString(raw.tituloTrabajo, `${prefix}.tituloTrabajo`),
-    briefIndicaciones: readOptionalNullableString(
-      raw.briefIndicaciones,
-      `${prefix}.briefIndicaciones`,
-    ),
+    tituloTrabajo,
+    briefIndicaciones,
     ordenCalendario: readOptionalNullablePositiveOrder(
       raw.ordenCalendario,
       `${prefix}.ordenCalendario`,
@@ -254,7 +326,15 @@ function parseCreatePieceOperation(
       raw.fechaPlanificada,
       `${prefix}.fechaPlanificada`,
     ),
-    reason: readRequiredString(raw.reason, `${prefix}.reason`),
+    generateHistorias:
+      readOptionalBoolean(raw.generateHistorias, `${prefix}.generateHistorias`) ??
+      shouldRecommendHistorias({
+        tipoPieza,
+        tituloTrabajo,
+        briefIndicaciones,
+        reason,
+      }),
+    reason,
   };
 }
 
@@ -263,6 +343,7 @@ function parseUpdatePieceOperation(
   index: number,
 ): UpdatePieceOperation {
   const prefix = `operations[${index}]`;
+  const reason = readRequiredString(raw.reason, `${prefix}.reason`);
   const operation: UpdatePieceOperation = {
     action: "update_piece",
     pieceId: readRequiredPositiveInt(raw.pieceId, `${prefix}.pieceId`),
@@ -291,7 +372,22 @@ function parseUpdatePieceOperation(
       raw.fechaPlanificada,
       `${prefix}.fechaPlanificada`,
     ),
-    reason: readRequiredString(raw.reason, `${prefix}.reason`),
+    generateHistorias:
+      readOptionalBoolean(raw.generateHistorias, `${prefix}.generateHistorias`) ??
+      shouldRecommendHistorias({
+        tipoPieza:
+          raw.tipoPieza == null
+            ? null
+            : parsePlannerTipoPieza(raw.tipoPieza, `${prefix}.tipoPieza`),
+        tituloTrabajo:
+          typeof raw.tituloTrabajo === "string" ? raw.tituloTrabajo : null,
+        briefIndicaciones:
+          typeof raw.briefIndicaciones === "string"
+            ? raw.briefIndicaciones
+            : null,
+        reason,
+      }),
+    reason,
   };
 
   const hasMutableField =
@@ -566,7 +662,17 @@ function resolvePiecePlanTargets(periodo: {
   const basePosts = Math.max(periodo.planComercial.cantidadPosts, 0);
   const baseReels = Math.max(periodo.planComercial.cantidadReels, 0);
   const baseTotal = basePosts + baseReels;
+  const customMix = extractPeriodPieceMixTarget(periodo.observaciones);
   const customTotal = extractPeriodPieceTarget(periodo.observaciones);
+
+  if (customMix != null) {
+    return {
+      total: customMix.total,
+      posts: customMix.posts,
+      reels: customMix.reels,
+      customTotal: customMix.total,
+    };
+  }
 
   if (customTotal == null) {
     return {
@@ -699,10 +805,17 @@ function buildStubCreateOperation(params: {
   reason: string;
   replacementForPieceId?: number | null;
   emphasizeConversion?: boolean;
+  generateHistorias?: boolean;
 }): CreatePieceOperation {
   const conversionSuffix = params.emphasizeConversion
     ? " Incluir CTA claro a conversion."
     : "";
+  const tituloTrabajo = params.tema
+    ? `${params.titlePrefix}: ${params.tema.tema}`
+    : params.titlePrefix;
+  const briefIndicaciones = params.tema
+    ? `Stub deterministico para ${params.tema.tema}.${conversionSuffix}`
+    : `Stub deterministico del Planner.${conversionSuffix}`;
 
   return {
     action: "create_piece",
@@ -710,14 +823,19 @@ function buildStubCreateOperation(params: {
     replacementForPieceId: params.replacementForPieceId,
     tipoPieza: params.tipoPieza,
     idTema: params.tema?.idTema ?? null,
-    tituloTrabajo: params.tema
-      ? `${params.titlePrefix}: ${params.tema.tema}`
-      : params.titlePrefix,
-    briefIndicaciones: params.tema
-      ? `Stub deterministico para ${params.tema.tema}.${conversionSuffix}`
-      : `Stub deterministico del Planner.${conversionSuffix}`,
+    tituloTrabajo,
+    briefIndicaciones,
     ordenCalendario: params.ordenCalendario,
     fechaPlanificada: params.fechaPlanificada,
+    generateHistorias:
+      params.generateHistorias ??
+      shouldRecommendHistorias({
+        tipoPieza: params.tipoPieza,
+        tituloTrabajo,
+        briefIndicaciones,
+        reason: params.reason,
+        emphasizeConversion: params.emphasizeConversion,
+      }),
     reason: params.reason,
   };
 }
@@ -1049,6 +1167,7 @@ function buildPlannerResponseSchema() {
                 "briefIndicaciones",
                 "ordenCalendario",
                 "fechaPlanificada",
+                "generateHistorias",
                 "reason",
               ],
               properties: {
@@ -1081,6 +1200,9 @@ function buildPlannerResponseSchema() {
                 fechaPlanificada: {
                   anyOf: [{ type: "string" }, { type: "null" }],
                 },
+                generateHistorias: {
+                  type: "boolean",
+                },
                 reason: {
                   type: "string",
                 },
@@ -1099,6 +1221,7 @@ function buildPlannerResponseSchema() {
                 "briefIndicaciones",
                 "ordenCalendario",
                 "fechaPlanificada",
+                "generateHistorias",
                 "reason",
               ],
               properties: {
@@ -1132,6 +1255,9 @@ function buildPlannerResponseSchema() {
                 },
                 fechaPlanificada: {
                   anyOf: [{ type: "string" }, { type: "null" }],
+                },
+                generateHistorias: {
+                  type: "boolean",
                 },
                 reason: {
                   type: "string",
@@ -1218,6 +1344,9 @@ function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
     "- Salvo instruccion en contrario, al menos una pieza del periodo debe apuntar a conversion.",
     "- Si no hay cambios necesarios, devolve operations como array vacio.",
     "- Cuando un campo opcional no aplique, devolvelo como null en lugar de omitirlo.",
+    "- Para create_piece y update_piece, generateHistorias debe indicar si esa pieza merece adaptacion a historias.",
+    "- Marcá generateHistorias=true solo en piezas con buen potencial narrativo, comercial o de prueba social; no lo marques en todas por defecto.",
+    "- Evitá generateHistorias=true para piezas tipo story, porque ya nacen como historias.",
     "- fechaPlanificada debe usar YYYY-MM-DD cuando exista.",
     "- tipoPieza debe ser post, reel, story o carousel.",
   ].join("\n");
@@ -1393,6 +1522,13 @@ function buildReplanStubResult(context: Awaited<ReturnType<typeof loadPlannerStu
                   pieceId: mutablePiece.idPieza,
                   tituloTrabajo: `${mutablePiece.tituloTrabajo} [ajuste stub]`,
                   briefIndicaciones: plannerInput.detalle,
+                  generateHistorias: shouldRecommendHistorias({
+                    tipoPieza:
+                      mutablePiece.tipoPieza.toLowerCase() as PlannerTipoPieza,
+                    tituloTrabajo: mutablePiece.tituloTrabajo,
+                    briefIndicaciones: plannerInput.detalle,
+                    reason: plannerInput.detalle,
+                  }),
                   reason: plannerInput.detalle,
                 },
               ],
@@ -1582,6 +1718,13 @@ export async function runPlannerStub(
                 pieceId: mutableTarget.idPieza,
                 tituloTrabajo: `${mutableTarget.tituloTrabajo} [ajuste periodo]`,
                 briefIndicaciones: instruction,
+                generateHistorias: shouldRecommendHistorias({
+                  tipoPieza:
+                    mutableTarget.tipoPieza.toLowerCase() as PlannerTipoPieza,
+                  tituloTrabajo: mutableTarget.tituloTrabajo,
+                  briefIndicaciones: instruction,
+                  reason: instruction,
+                }),
                 reason: instruction,
               },
             ],
@@ -1736,8 +1879,9 @@ export async function applyPlannerResult(
     );
   }
 
-  const touchedPieceIds = await prisma.$transaction(async (tx) => {
+  const { touchedPieceIds, storyTargetPieceIds } = await prisma.$transaction(async (tx) => {
     const ids = new Set<number>();
+    const storyIds = new Set<number>();
 
     for (const operation of normalizedResult.operations) {
       switch (operation.action) {
@@ -1754,6 +1898,9 @@ export async function applyPlannerResult(
 
           if (existingPiece) {
             ids.add(existingPiece.idPieza);
+            if (operation.generateHistorias) {
+              storyIds.add(existingPiece.idPieza);
+            }
             break;
           }
 
@@ -1777,6 +1924,9 @@ export async function applyPlannerResult(
           });
 
           ids.add(createdPiece.idPieza);
+          if (operation.generateHistorias) {
+            storyIds.add(createdPiece.idPieza);
+          }
           break;
         }
         case "update_piece": {
@@ -1813,6 +1963,9 @@ export async function applyPlannerResult(
           });
 
           ids.add(updatedPiece.idPieza);
+          if (operation.generateHistorias) {
+            storyIds.add(updatedPiece.idPieza);
+          }
           break;
         }
         case "mark_discarded": {
@@ -1873,7 +2026,10 @@ export async function applyPlannerResult(
       });
     }
 
-    return Array.from(ids);
+    return {
+      touchedPieceIds: Array.from(ids),
+      storyTargetPieceIds: Array.from(storyIds),
+    };
   });
 
   const pieces =
@@ -1899,6 +2055,7 @@ export async function applyPlannerResult(
     result: normalizedResult,
     pieces: pieces.map((piece) => toPlannerPersistedPiece(piece)),
     appliedInputId: normalizedInput.idInput ?? null,
+    storyTargetPieceIds,
   };
 }
 
@@ -1916,6 +2073,10 @@ async function hydratePlannerExecution(
 ): Promise<PlannerExecutionResult> {
   const writablePieces = execution.pieces.filter(
     (piece) => !nonHydratablePieceStates.has(piece.estado),
+  );
+  const storyTargetIds = new Set(execution.storyTargetPieceIds ?? []);
+  const storyWritablePieces = writablePieces.filter((piece) =>
+    storyTargetIds.has(piece.idPieza),
   );
   const writerRuns: PlannerWriterRun[] = [];
   const storyAdapterRuns: PlannerStoryAdapterRun[] = [];
@@ -1960,7 +2121,7 @@ async function hydratePlannerExecution(
     }
   }
 
-  for (const piece of writablePieces) {
+  for (const piece of storyWritablePieces) {
     try {
       await runStoryAdapterAndPersist(
         {

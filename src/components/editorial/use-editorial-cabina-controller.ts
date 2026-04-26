@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
-import { buildPeriodPieceTargetObservation } from "@/lib/period-piece-target";
+import { buildPeriodPieceMixTargetObservation } from "@/lib/period-piece-target";
 import type {
   PlannerExecutionResult,
+  PlannerOperation,
   PlannerResult,
 } from "@/server/modules/planner";
 import type {
@@ -66,6 +67,46 @@ function isHydratedPieceState(estado: string) {
   ]).has(estado);
 }
 
+function isVisiblePeriodPieceState(estado: string) {
+  return !new Set(["descartada", "reprogramada"]).has(estado);
+}
+
+function canGenerateHistorias(operation: PlannerOperation) {
+  return operation.action === "create_piece" || operation.action === "update_piece";
+}
+
+function buildStorySelections(result: PlannerResult) {
+  return result.operations.reduce<Record<number, boolean>>(
+    (selections, operation, index) => {
+      if (canGenerateHistorias(operation)) {
+        selections[index] = operation.generateHistorias;
+      }
+
+      return selections;
+    },
+    {},
+  );
+}
+
+function withStorySelections(
+  result: PlannerResult,
+  selections: Record<number, boolean>,
+): PlannerResult {
+  return {
+    ...result,
+    operations: result.operations.map((operation, index) => {
+      if (!canGenerateHistorias(operation)) {
+        return operation;
+      }
+
+      return {
+        ...operation,
+        generateHistorias: selections[index] ?? operation.generateHistorias,
+      };
+    }),
+  };
+}
+
 export function useEditorialCabinaController({
   periodos,
   activePlans,
@@ -98,18 +139,19 @@ export function useEditorialCabinaController({
   );
   const [createPeriodStartDate, setCreatePeriodStartDate] = useState("");
   const [keepPlanPieceCount, setKeepPlanPieceCount] = useState(true);
-  const [customPieceCount, setCustomPieceCount] = useState(
-    String(
-      Math.max(
-        (activePlans[0]?.cantidadPosts ?? 0) + (activePlans[0]?.cantidadReels ?? 0),
-        1,
-      ),
-    ),
+  const [customPostCount, setCustomPostCount] = useState(
+    String(Math.max(activePlans[0]?.cantidadPosts ?? 1, 0)),
+  );
+  const [customReelCount, setCustomReelCount] = useState(
+    String(Math.max(activePlans[0]?.cantidadReels ?? 0, 0)),
   );
   const [rebuildPrompt, setRebuildPrompt] = useState("");
   const [rebuildProposal, setRebuildProposal] = useState<PlannerResult | null>(
     null,
   );
+  const [rebuildStorySelections, setRebuildStorySelections] = useState<
+    Record<number, boolean>
+  >({});
   const [rebuildComposerOpen, setRebuildComposerOpen] = useState(false);
   const [rebuildTargetPeriodoId, setRebuildTargetPeriodoId] = useState<
     number | null
@@ -125,20 +167,57 @@ export function useEditorialCabinaController({
   );
   const [taskForm, setTaskForm] = useState(() => buildTaskForm(pendingTasks[0] ?? null));
 
-  const selectedTask =
-    pendingTasksState.find((task) => task.idPieza === selectedTaskId) ?? null;
+  const pendingSelectedTask =
+    pendingTasksState.find((task) => task.idPieza === selectedTaskId) ??
+    null;
   const selectedPeriodo =
     periodosState.find((periodo) => periodo.idPeriodo === selectedPeriodoId) ?? null;
   const selectedPendingPeriod =
     pendingPeriodsState.find((periodo) => periodo.idPeriodo === selectedPeriodoId) ??
     null;
+  const visiblePiezas = piezas.filter((pieza) =>
+    isVisiblePeriodPieceState(pieza.estado.estado),
+  );
+  const visiblePeriodTasks =
+    selectedPeriodo == null
+      ? []
+      : visiblePiezas.map<PendingPiezaTaskItem>((pieza) => ({
+          idPieza: pieza.idPieza,
+          tipoPieza: pieza.tipoPieza,
+          tituloTrabajo: pieza.tituloTrabajo,
+          briefIndicaciones: pieza.briefIndicaciones,
+          draft: pieza.draft,
+          caption: pieza.caption,
+          historias: pieza.historias,
+          notasInternas: pieza.notasInternas,
+          fechaPlanificada: pieza.fechaPlanificada,
+          estado: pieza.estado,
+          periodo: {
+            idPeriodo: selectedPeriodo.idPeriodo,
+            fechaInicio: selectedPeriodo.fechaInicio,
+          },
+          cliente: {
+            idCliente: selectedPeriodo.planComercial.cliente.idCliente,
+            nombre: selectedPeriodo.planComercial.cliente.nombre,
+          },
+        }));
+  const effectiveSelectedTask =
+    pendingSelectedTask ??
+    visiblePeriodTasks.find((task) => task.idPieza === selectedTaskId) ??
+    null;
+  const selectedTask = effectiveSelectedTask;
   const selectedPeriodTasks = selectedPendingPeriod
-    ? pendingTasksState.filter(
-        (task) => task.periodo.idPeriodo === selectedPendingPeriod.idPeriodo,
+    ? visiblePeriodTasks
+    : pendingTasksState.filter(
+        (task) => task.periodo.idPeriodo === selectedPeriodoId,
+      );
+  const isCreatingPeriodoPlan =
+    selectedPeriodo != null && visiblePiezas.length === 0;
+  const rebuildMode = isCreatingPeriodoPlan ? "initial_plan" : "replan";
+  const selectedTaskIndexInPeriod = effectiveSelectedTask
+    ? selectedPeriodTasks.findIndex(
+        (task) => task.idPieza === effectiveSelectedTask.idPieza,
       )
-    : [];
-  const selectedTaskIndexInPeriod = selectedTask
-    ? selectedPeriodTasks.findIndex((task) => task.idPieza === selectedTask.idPieza)
     : -1;
   const previousTaskInPeriod =
     selectedTaskIndexInPeriod > 0
@@ -167,16 +246,15 @@ export function useEditorialCabinaController({
     });
   }
 
-  function syncCustomPieceCountWithPlan(planId: number | null) {
+  function syncCustomPieceCountsWithPlan(planId: number | null) {
     const plan = activePlans.find((item) => item.idPlanComercial === planId);
 
     if (!plan) {
       return;
     }
 
-    setCustomPieceCount(
-      String(Math.max(plan.cantidadPosts + plan.cantidadReels, 1)),
-    );
+    setCustomPostCount(String(Math.max(plan.cantidadPosts, 0)));
+    setCustomReelCount(String(Math.max(plan.cantidadReels, 0)));
   }
 
   function updateTaskField(field: keyof TaskFormState, value: string) {
@@ -211,6 +289,19 @@ export function useEditorialCabinaController({
     setRecreatePiecePrompt("");
   }
 
+  function toggleRebuildComposer() {
+    setRebuildComposerOpen((current) => {
+      if (current) {
+        setRebuildProposal(null);
+        setRebuildStorySelections({});
+        setRebuildTargetPeriodoId(null);
+        setRebuildPrompt("");
+      }
+
+      return !current;
+    });
+  }
+
   function toggleCreatePeriodComposer() {
     setCreatePeriodOpen((current) => !current);
   }
@@ -221,7 +312,7 @@ export function useEditorialCabinaController({
 
   function handleCreatePeriodPlanChange(nextPlanId: number) {
     setCreatePeriodPlanId(nextPlanId);
-    syncCustomPieceCountWithPlan(nextPlanId);
+    syncCustomPieceCountsWithPlan(nextPlanId);
   }
 
   async function refreshPendingTasks(preferredTaskId?: number | null) {
@@ -285,6 +376,7 @@ export function useEditorialCabinaController({
   async function handlePeriodoChange(nextPeriodoId: number | null) {
     setSelectedPeriodoId(nextPeriodoId);
     setRebuildProposal(null);
+    setRebuildStorySelections({});
     setRebuildTargetPeriodoId(null);
     setRebuildComposerOpen(false);
     setRebuildPrompt("");
@@ -304,13 +396,22 @@ export function useEditorialCabinaController({
 
   function handleSelectTaskById(nextTaskId: number) {
     const nextTask =
-      pendingTasksState.find((task) => task.idPieza === nextTaskId) ?? null;
+      pendingTasksState.find((task) => task.idPieza === nextTaskId) ??
+      visiblePeriodTasks.find((task) => task.idPieza === nextTaskId) ??
+      null;
 
     if (!nextTask) {
       return;
     }
 
     selectTask(nextTask);
+  }
+
+  function toggleRebuildOperationHistorias(index: number) {
+    setRebuildStorySelections((current) => ({
+      ...current,
+      [index]: !current[index],
+    }));
   }
 
   async function createPeriodo() {
@@ -321,18 +422,29 @@ export function useEditorialCabinaController({
     let observaciones: string | null = null;
 
     if (!keepPlanPieceCount) {
-      const parsedCustomCount = Number(customPieceCount);
+      const parsedCustomPosts = Number(customPostCount);
+      const parsedCustomReels = Number(customReelCount);
 
-      if (!Number.isInteger(parsedCustomCount) || parsedCustomCount <= 0) {
+      if (
+        !Number.isInteger(parsedCustomPosts) ||
+        !Number.isInteger(parsedCustomReels) ||
+        parsedCustomPosts < 0 ||
+        parsedCustomReels < 0 ||
+        parsedCustomPosts + parsedCustomReels <= 0
+      ) {
         setActionOutcome({
           title: "Cantidad invalida",
-          detail: "La cantidad custom de piezas debe ser un entero positivo.",
+          detail:
+            "La cantidad custom debe tener posts y reels como enteros positivos o cero, con al menos una pieza total.",
           tone: "danger",
         });
         return;
       }
 
-      observaciones = buildPeriodPieceTargetObservation(parsedCustomCount);
+      observaciones = buildPeriodPieceMixTargetObservation({
+        posts: parsedCustomPosts,
+        reels: parsedCustomReels,
+      });
     }
 
     setActionBusy("period-create");
@@ -364,20 +476,21 @@ export function useEditorialCabinaController({
       setPiezas([]);
       selectTask(null);
       setRebuildProposal(null);
+      setRebuildStorySelections({});
       setRebuildTargetPeriodoId(null);
       setRebuildPrompt("");
       setRebuildComposerOpen(true);
       setCreatePeriodOpen(false);
       setCreatePeriodStartDate("");
       setKeepPlanPieceCount(true);
-      syncCustomPieceCountWithPlan(createPeriodPlanId);
+      syncCustomPieceCountsWithPlan(createPeriodPlanId);
       await refreshPieces(periodo.idPeriodo);
 
       setActionOutcome({
         title: "Periodo creado",
         detail: keepPlanPieceCount
           ? "Se creo el periodo y quedo listo para generar su bloque desde editorial."
-          : "Se creo el periodo con una cantidad custom de piezas para este bloque.",
+          : "Se creo el periodo con una cantidad custom de posts y reels para este bloque.",
         tone: "success",
       });
     } catch (error) {
@@ -632,7 +745,7 @@ export function useEditorialCabinaController({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          mode: "replan",
+          mode: rebuildMode,
           idPeriodo: selectedPeriodoId,
           persist: false,
           instructions: rebuildPrompt.trim(),
@@ -644,9 +757,12 @@ export function useEditorialCabinaController({
       }
 
       setRebuildProposal(body.result);
+      setRebuildStorySelections(buildStorySelections(body.result));
       setRebuildTargetPeriodoId(selectedPeriodoId);
       setActionOutcome({
-        title: "Propuesta de periodo lista",
+        title: isCreatingPeriodoPlan
+          ? "Propuesta de plan lista"
+          : "Propuesta de periodo lista",
         detail: body.result.summary,
         tone: "success",
       });
@@ -675,6 +791,10 @@ export function useEditorialCabinaController({
     setActionOutcome(null);
 
     try {
+      const resultWithStorySelections = withStorySelections(
+        rebuildProposal,
+        rebuildStorySelections,
+      );
       const execution = await requestJson<PlannerExecutionResult>(
         "/api/planner/apply",
         {
@@ -684,11 +804,11 @@ export function useEditorialCabinaController({
           },
           body: JSON.stringify({
             input: {
-              mode: "replan",
+              mode: rebuildMode,
               idPeriodo: rebuildTargetPeriodoId,
               instructions: rebuildPrompt.trim(),
             },
-            result: rebuildProposal,
+            result: resultWithStorySelections,
           }),
         },
       );
@@ -699,6 +819,7 @@ export function useEditorialCabinaController({
       ]);
       setSelectedPeriodoId(rebuildTargetPeriodoId);
       setRebuildProposal(null);
+      setRebuildStorySelections({});
       setRebuildTargetPeriodoId(null);
       setRebuildComposerOpen(false);
       setRebuildPrompt("");
@@ -706,12 +827,14 @@ export function useEditorialCabinaController({
       const hydratedPieces =
         execution.writerRuns?.filter((run) => run.success).length ??
         execution.pieces.filter((piece) => isHydratedPieceState(piece.estado)).length;
+      const generatedStories =
+        execution.storyAdapterRuns?.filter((run) => run.success).length ?? 0;
 
       setActionOutcome({
-        title: "Periodo replanteado",
+        title: isCreatingPeriodoPlan ? "Plan creado" : "Periodo replanteado",
         detail:
           hydratedPieces > 0
-            ? `Se aplico la propuesta y se regeneraron contenidos para ${hydratedPieces} piezas.`
+            ? `Se aplico la propuesta y se regeneraron contenidos para ${hydratedPieces} piezas. Historias: ${generatedStories}.`
             : "Se aplico la propuesta del periodo.",
         tone: "success",
       });
@@ -731,6 +854,7 @@ export function useEditorialCabinaController({
     selectedPeriodoId,
     selectedPeriodo,
     piezas,
+    visiblePiezas,
     piecesLoading,
     pendingPeriods: pendingPeriodsState,
     completedPeriods: completedPeriodsState,
@@ -751,9 +875,12 @@ export function useEditorialCabinaController({
     createPeriodPlanId,
     createPeriodStartDate,
     keepPlanPieceCount,
-    customPieceCount,
+    customPostCount,
+    customReelCount,
+    isCreatingPeriodoPlan,
     rebuildPrompt,
     rebuildProposal,
+    rebuildStorySelections,
     rebuildComposerOpen,
     actionBusy,
     actionOutcome,
@@ -762,8 +889,10 @@ export function useEditorialCabinaController({
     setRecreatePiecePrompt,
     setCreatePeriodStartDate,
     setKeepPlanPieceCount,
-    setCustomPieceCount,
+    setCustomPostCount,
+    setCustomReelCount,
     setRebuildComposerOpen,
+    toggleRebuildComposer,
     updateTaskField,
     toggleRegenerationField,
     closeRegenerationField,
@@ -775,6 +904,7 @@ export function useEditorialCabinaController({
     handlePeriodoChange,
     handleSelectReviewPeriod,
     handleSelectTaskById,
+    toggleRebuildOperationHistorias,
     createPeriodo,
     savePendingTask,
     regenerateField,

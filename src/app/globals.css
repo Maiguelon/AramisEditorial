@@ -358,7 +358,7 @@ textarea {
 
 .review-summary-panel {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .review-summary-panel-secondary {
@@ -373,56 +373,58 @@ textarea {
 
 .review-overview-panel {
   display: grid;
-  gap: 20px;
+  gap: 14px;
   margin-bottom: 20px;
 }
 
 .review-stat-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  min-width: min(360px, 100%);
-}
-
-.review-stat-strip-compact {
-  grid-template-columns: minmax(0, 168px);
   min-width: 0;
 }
 
+.review-stat-strip-compact {
+  max-width: 168px;
+}
+
 .review-summary-head {
-  align-items: end;
+  align-items: center;
 }
 
 .review-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .review-summary-head-side {
-  display: grid;
+  display: flex;
+  align-self: center;
   gap: 10px;
-  justify-items: end;
+  justify-content: flex-end;
 }
 
 .review-stat-card {
   display: grid;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
+  gap: 1px;
+  min-width: 138px;
+  padding: 8px 12px;
+  border-radius: 16px;
   border: 1px solid rgba(184, 79, 49, 0.16);
   background: rgba(255, 251, 247, 0.82);
 }
 
 .review-stat-card strong {
   font-family: var(--font-display), sans-serif;
-  font-size: 1.1rem;
+  font-size: 0.98rem;
   line-height: 1;
 }
 
 .review-stat-card span {
   color: var(--text-soft);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
 }
 
 .review-stat-card-muted {
@@ -445,6 +447,222 @@ textarea {
 
 .review-empty-state {
   grid-column: 1 / -1;
+}
+
+.period-navigator {
+  display: grid;
+  gap: 8px;
+}
+
+.period-navigator-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+.period-navigator-head span {
+  color: var(--text-faint);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.period-navigator-head strong {
+  font-weight: 700;
+}
+
+.period-filter-field {
+  min-height: 34px;
+  min-width: 220px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 251, 247, 0.86);
+  color: var(--text);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.period-filter-field:focus {
+  border-color: rgba(184, 79, 49, 0.36);
+  box-shadow: 0 0 0 3px rgba(184, 79, 49, 0.08);
+}
+
+.period-filter-block {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.period-filter-block span {
+  color: var(--text-faint);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.period-navigator-list,
+.review-archive-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.period-row {
+  width: 100%;
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 251, 247, 0.86);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+button.period-row {
+  cursor: pointer;
+}
+
+button.period-row:hover {
+  transform: translateY(-1px);
+  border-color: rgba(184, 79, 49, 0.24);
+}
+
+.period-row-selected {
+  border-color: rgba(184, 79, 49, 0.36);
+  box-shadow: inset 0 0 0 1px rgba(184, 79, 49, 0.16);
+  background: rgba(255, 247, 242, 0.94);
+}
+
+.period-row-done {
+  background: rgba(245, 252, 248, 0.9);
+  border-color: rgba(70, 106, 92, 0.18);
+}
+
+.period-row-main,
+.period-row-status {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.period-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.period-row-title-line .review-period-focus-pill {
+  min-height: 24px;
+  padding: 0 9px;
+}
+
+.period-row-main strong {
+  flex: 1;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1rem;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.period-row-kicker {
+  color: var(--text-faint);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.period-row-meta,
+.period-row-status span {
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+.period-row-status {
+  justify-items: end;
+  min-width: 124px;
+}
+
+.period-row-status strong {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.period-row-status-done strong {
+  color: var(--sage);
+}
+
+.review-archive {
+  padding-top: 12px;
+  border-top: 1px solid rgba(84, 62, 43, 0.12);
+}
+
+.review-archive-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.review-archive-summary:focus {
+  outline: none;
+}
+
+.review-archive-summary:focus-visible {
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 3px rgba(70, 106, 92, 0.1);
+}
+
+.review-archive-summary::-webkit-details-marker {
+  display: none;
+}
+
+.review-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(70, 106, 92, 0.16);
+  border-radius: 999px;
+  color: var(--sage);
+  font-size: 0.82rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.review-archive-list {
+  margin-top: 12px;
+  max-height: 178px;
+}
+
+.review-archive-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
 }
 
 .review-create-period-box {
@@ -475,6 +693,12 @@ textarea {
 
 .review-create-period-custom {
   width: min(220px, 100%);
+}
+
+.review-create-period-custom-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .review-create-period-actions {
@@ -821,69 +1045,86 @@ button.review-period-card:hover {
 
 .workspace-period-shell {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 22px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid rgba(184, 79, 49, 0.18);
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(84, 62, 43, 0.12);
 }
 
 .workspace-period-header {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
 .workspace-period-header h2 {
   font-family: var(--font-display), sans-serif;
-  font-size: clamp(1.2rem, 1.8vw, 1.6rem);
-  letter-spacing: -0.03em;
+  font-size: clamp(1.12rem, 1.55vw, 1.45rem);
+  letter-spacing: 0;
 }
 
 .workspace-period-action {
-  min-width: 164px;
+  min-width: 148px;
 }
 
 .workspace-piece-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .workspace-piece-chip {
   display: grid;
-  gap: 2px;
-  padding: 12px 14px;
+  gap: 3px;
+  min-height: 70px;
+  padding: 10px 12px;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(255, 251, 247, 0.84);
+  border-radius: 14px;
+  background: rgba(255, 251, 247, 0.62);
+  color: var(--text-soft);
   cursor: pointer;
   transition:
     transform 180ms ease,
     border-color 180ms ease,
-    background 180ms ease;
+    color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .workspace-piece-chip:hover {
   transform: translateY(-1px);
-  border-color: rgba(184, 79, 49, 0.22);
+  border-color: rgba(184, 79, 49, 0.18);
+  background: rgba(255, 251, 247, 0.82);
+  color: var(--text);
 }
 
 .workspace-piece-chip strong {
-  font-size: 0.92rem;
+  color: rgba(32, 25, 18, 0.74);
+  font-size: 0.82rem;
+  line-height: 1.15;
 }
 
 .workspace-piece-chip span {
-  color: var(--text-soft);
-  font-size: 0.84rem;
-  line-height: 1.35;
+  color: rgba(32, 25, 18, 0.58);
+  font-size: 0.78rem;
+  line-height: 1.3;
 }
 
 .workspace-piece-chip-selected {
-  border-color: rgba(184, 79, 49, 0.34);
-  background: rgba(255, 247, 242, 0.94);
-  box-shadow: inset 0 0 0 1px rgba(184, 79, 49, 0.14);
+  border-color: rgba(184, 79, 49, 0.26);
+  background: rgba(255, 247, 242, 0.78);
+  box-shadow: inset 0 -2px 0 rgba(184, 79, 49, 0.45);
+  color: var(--text);
+}
+
+.workspace-piece-chip-selected strong {
+  color: var(--text);
+}
+
+.workspace-piece-chip-selected span {
+  color: var(--text-soft);
 }
 
 .workspace-piece-empty {
@@ -945,6 +1186,31 @@ button.review-period-card:hover {
 
 .workspace-rebuild-preview-list article strong {
   font-size: 0.92rem;
+}
+
+.workspace-rebuild-operation-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.story-generation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid rgba(70, 106, 92, 0.2);
+  border-radius: 999px;
+  color: var(--sage);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.story-generation-toggle input {
+  accent-color: var(--sage);
 }
 
 .workspace-rebuild-preview-list article p {
@@ -1465,6 +1731,16 @@ button.review-period-card:hover {
     padding: 18px 0 32px;
   }
 
+  .cabina-topbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cabina-topbar .app-tabs {
+    width: 100%;
+    justify-content: center;
+  }
+
   .hero-main,
   .hero-side,
   .panel,
@@ -1530,6 +1806,35 @@ button.review-period-card:hover {
     grid-template-columns: 1fr;
   }
 
+  .period-navigator-head,
+  .review-archive-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .period-navigator-list,
+  .review-archive-list {
+    grid-template-columns: 1fr;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .period-row {
+    grid-template-columns: 1fr;
+  }
+
+  .period-row-status {
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .period-filter-field,
+  .period-filter-block {
+    width: 100%;
+    min-width: 0;
+  }
+
   .review-stat-strip,
   .period-insight-strip,
   .piece-list-grid,
@@ -1537,8 +1842,22 @@ button.review-period-card:hover {
     grid-template-columns: 1fr;
   }
 
+  .review-stat-strip {
+    width: 100%;
+  }
+
+  .review-stat-card {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
   .review-summary-head-side {
-    justify-items: stretch;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .review-summary-head-side .mini-action {
+    width: 100%;
   }
 
   .review-create-period-actions,
