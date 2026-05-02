@@ -3,8 +3,13 @@ import {
   normalizeOpenAIError,
   OpenAIConfigurationError,
 } from "@/lib/openai";
+import {
+  buildWriterConfiguracionInstructions,
+  getConfiguracionEditorial,
+} from "@/server/modules/configuracion-editorial";
 import { prisma } from "@/server/shared";
 
+import type { ConfiguracionEditorialItem } from "@/server/modules/configuracion-editorial";
 import type {
   WriterCaptionResult,
   WriterDraftResult,
@@ -286,6 +291,76 @@ function buildConversionCta(context: WriterContext) {
   return "Invita a consulta, diagnostico o primer contacto.";
 }
 
+function buildDraftFormatPrefix(context: WriterContext) {
+  const tipoPieza = tipoPiezaToApiValue(context.pieza.tipoPieza);
+
+  if (tipoPieza === "carousel") {
+    return "carrousel";
+  }
+
+  if (tipoPieza === "post") {
+    return "una sola página";
+  }
+
+  return null;
+}
+
+function normalizeDraftFormatPrefix(draft: string, context: WriterContext) {
+  const prefix = buildDraftFormatPrefix(context);
+
+  if (!prefix) {
+    return draft;
+  }
+
+  const contentLines = draft
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd());
+
+  while (contentLines.length > 0) {
+    const firstLine = contentLines[0].trim();
+
+    if (!firstLine) {
+      contentLines.shift();
+      continue;
+    }
+
+    const shouldRemove = (() => {
+      const normalized = firstLine
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "");
+
+      return (
+        normalized === "carrousel" ||
+        normalized === "carousel" ||
+        normalized === "una sola pagina"
+      );
+    })();
+
+    if (shouldRemove) {
+      contentLines.shift();
+    } else {
+      break;
+    }
+  }
+
+  return [prefix, ...contentLines].join("\n").trim();
+}
+
+function withDraftFormatPrefix(
+  result: WriterResult,
+  context: WriterContext,
+): WriterResult {
+  if (!("draft" in result) || typeof result.draft !== "string") {
+    return result;
+  }
+
+  return {
+    ...result,
+    draft: normalizeDraftFormatPrefix(result.draft, context),
+  };
+}
+
 function buildCaptionClosingBlock(context: WriterContext) {
   const cliente = context.pieza.periodo.planComercial.cliente;
 
@@ -486,15 +561,30 @@ function buildWriterResponseSchema(mode: WriterMode) {
   };
 }
 
-function buildWriterDeveloperInstructions(input: WriterRunInput) {
+function buildWriterDeveloperInstructions(
+  input: WriterRunInput,
+  editorialConfig?: ConfiguracionEditorialItem,
+) {
   const modeSpecificRules =
     input.mode === "draft"
       ? [
           "- Devolve solo el campo draft.",
           "- El draft debe ser texto pelado, usable para lectura directa o teleprompter.",
+          "- El formateo fijo por tipo de pieza tiene prioridad sobre la configuracion editorial de base de datos, salvo que requestedInstructions lo contradiga explicitamente.",
+          "- Para piezas tipo carousel, la primera linea del draft debe ser exactamente \"carrousel\" antes de todo el contenido.",
+          "- En piezas tipo carousel, despues de la linea \"carrousel\", estructura cada placa como \"Slide 1\" en una linea, el contenido del slide en la linea siguiente, y dos saltos de linea antes del siguiente slide.",
+          "- En piezas tipo carousel, usa labels Slide 1, Slide 2, Slide 3, etc. No uses bullets si el contenido puede escribirse como frases breves de slide.",
+          "- Para piezas tipo post, la primera linea del draft debe ser exactamente \"una sola página\" antes de todo el contenido.",
+          "- En piezas tipo post, no uses labels de slide salvo que requestedInstructions pida convertirlo en carousel.",
+          "- En piezas tipo reel, separa cada frase, beat o bloque oral con dos saltos de linea. No uses labels de slide.",
+          "- Esa marca de formato solo va en draft: no la repitas en caption, historias, titulo ni notas.",
           "- La primera frase debe funcionar como hook y frenar el scroll.",
-          "- Prioriza piezas cortas: apunta a menos de 40 segundos cuando aplique.",
-          "- No incluyas indicaciones de camara, edicion, tono, acotaciones, labels, emojis ni encabezados tipo 'Hook:' o 'Slide 1'.",
+          "- Prioriza piezas cortas: apunta a 5-8 frases y menos de 40 segundos cuando aplique.",
+          "- Desarrolla una sola idea central con un insight concreto; evita sonar como articulo generico de salud o brochure institucional.",
+          "- Usa voseo rioplatense/norte argentino cuando el cliente o audiencia sea de Argentina, Jujuy o Tucuman.",
+          "- En rubros medicos o esteticos, habla de evaluacion, criterio profesional y acompanamiento; no sugieras resultados garantizados.",
+          "- Evita abusar de condicionales defensivos como 'podria' o 'puede que': usalos cuando cuidan precision medica, no en cada frase.",
+          "- No incluyas indicaciones de camara, edicion, tono, acotaciones, otros labels, emojis ni encabezados tipo 'Hook:'.",
           "- No escribas cierre comercial fijo, direccion ni firma en el draft salvo que el brief lo pida de forma explicita.",
         ]
       : input.mode === "caption"
@@ -503,7 +593,9 @@ function buildWriterDeveloperInstructions(input: WriterRunInput) {
             "- Si existe draft, usalo como contexto principal para escribir el caption.",
             "- El caption debe complementar al draft y no repetir lo mismo con otras palabras.",
             "- Busca otro angulo: emocion, contexto, objecion, insight o CTA, segun la pieza.",
-            "- Mantenelo compacto. Evita captions largos por defecto.",
+            "- Mantenelo compacto: 1-2 parrafos breves, CTA claro y luego bloque fijo si corresponde.",
+            "- Evita reexplicar paso a paso lo mismo que ya dice el draft.",
+            "- Si el draft es educativo, el caption debe abrir conversacion o resolver una objecion concreta.",
             "- Si cliente.bloqueCierreCaption existe, copialo textual al final del caption.",
             "- Si cliente.bloqueCierreCaption no existe pero cliente.datosContacto si, puedes usarlo solo si suma al cierre.",
           ]
@@ -512,6 +604,7 @@ function buildWriterDeveloperInstructions(input: WriterRunInput) {
             "- Si draft no necesita cambios, omiti draft.",
             "- Si caption no necesita cambios, omiti caption.",
             "- Si ajustas draft, mantenelo corto y teleprompter-friendly.",
+            "- Si ajustas draft, respeta el formateo fijo por tipo de pieza: carousel con Slide 1/2 y dos saltos entre slides; reel con frases separadas por dos saltos; post sin slides.",
             "- Si ajustas caption, evita redundancia con el draft y respeta el bloque de cierre si existe.",
           ];
 
@@ -526,8 +619,12 @@ function buildWriterDeveloperInstructions(input: WriterRunInput) {
     "- Evita repetir demasiado literal piezas similares previas.",
     "- Respeta cliente.especificacionesContenido como regla operativa prioritaria cuando exista.",
     "- Cuando aplique, inclui un CTA claro pero natural.",
+    "- Escribi para aprobacion interna de agencia: concreto, editable y con voz de marca, no como texto neutro de blog.",
     "- Si hay input manual, priorizalo como instruccion vigente.",
     "- Si requestedInstructions viene informado, priorizalo como ajuste puntual por encima del stub previo.",
+    ...(editorialConfig
+      ? [buildWriterConfiguracionInstructions(editorialConfig)]
+      : []),
     ...modeSpecificRules,
   ].join("\n");
 }
@@ -642,6 +739,8 @@ async function loadWriterStubContext(input: WriterRunInput) {
 function buildDraftStub(context: WriterContext, instructions?: string | null) {
   const { pieza, inputManual, piezasSimilares } = context;
   const theme = pieza.tema?.tema ?? pieza.tituloTrabajo;
+  const tipoPieza = tipoPiezaToApiValue(pieza.tipoPieza);
+  const formatPrefix = buildDraftFormatPrefix(context);
   const brief = summarizeLine(
     pieza.briefIndicaciones,
     "desarrollar una pieza concreta, accionable y facil de aprobar",
@@ -666,7 +765,23 @@ function buildDraftStub(context: WriterContext, instructions?: string | null) {
     ) ?? "Cierra con una invitacion simple a consultar.",
   );
 
-  return [hook, body, support, close].join("\n");
+  if (tipoPieza === "carousel") {
+    return [
+      formatPrefix,
+      ["Slide 1", hook].join("\n"),
+      ["Slide 2", body].join("\n"),
+      ["Slide 3", support].join("\n"),
+      ["Slide 4", close].join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  if (tipoPieza === "reel") {
+    return [hook, body, support, close].join("\n\n");
+  }
+
+  return [formatPrefix, hook, body, support, close].filter(Boolean).join("\n");
 }
 
 function buildCaptionStub(context: WriterContext, instructions?: string | null) {
@@ -730,11 +845,14 @@ export async function runWriterStub(
 
   switch (normalizedInput.mode) {
     case "draft":
-      return parseWriterResult(
-        {
-          draft: buildDraftStub(context, normalizedInput.instructions),
-        },
-        "draft",
+      return withDraftFormatPrefix(
+        parseWriterResult(
+          {
+            draft: buildDraftStub(context, normalizedInput.instructions),
+          },
+          "draft",
+        ),
+        context,
       );
     case "caption":
       return parseWriterResult(
@@ -744,9 +862,12 @@ export async function runWriterStub(
         "caption",
       );
     case "revise":
-      return parseWriterResult(
-        buildReviseStub(context, normalizedInput.instructions),
-        "revise",
+      return withDraftFormatPrefix(
+        parseWriterResult(
+          buildReviseStub(context, normalizedInput.instructions),
+          "revise",
+        ),
+        context,
       );
   }
 }
@@ -769,6 +890,7 @@ export async function runWriterWithOpenAI(
 ): Promise<WriterResult> {
   const normalizedInput = parseWriterRunInput(input);
   const context = await loadWriterStubContext(normalizedInput);
+  const editorialConfig = await getConfiguracionEditorial();
   const payload = buildWriterContextPayload(context, normalizedInput);
 
   let client;
@@ -795,7 +917,10 @@ export async function runWriterWithOpenAI(
       input: [
         {
           role: "developer",
-          content: buildWriterDeveloperInstructions(normalizedInput),
+          content: buildWriterDeveloperInstructions(
+            normalizedInput,
+            editorialConfig,
+          ),
         },
         {
           role: "user",
@@ -835,7 +960,10 @@ export async function runWriterWithOpenAI(
     );
   }
 
-  return parseWriterResult(parsedResponse, normalizedInput.mode);
+  return withDraftFormatPrefix(
+    parseWriterResult(parsedResponse, normalizedInput.mode),
+    context,
+  );
 }
 
 export async function runWriterAndPersist(

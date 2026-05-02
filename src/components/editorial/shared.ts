@@ -27,6 +27,30 @@ export type ActionOutcome = {
 
 export type RegenerationField = "draft" | "caption" | "historias";
 
+export type RebuildOperationEditField =
+  | "tipoPieza"
+  | "tituloTrabajo"
+  | "briefIndicaciones"
+  | "ordenCalendario"
+  | "fechaPlanificada"
+  | "reason";
+
+export type RebuildProposalOperationItem = {
+  index: number;
+  action: string;
+  reason: string;
+  label: string;
+  canEdit: boolean;
+  canRegenerate: boolean;
+  canGenerateHistorias: boolean;
+  generateHistorias: boolean;
+  tipoPieza: string | null;
+  tituloTrabajo: string | null;
+  briefIndicaciones: string | null;
+  ordenCalendario: string;
+  fechaPlanificada: string;
+};
+
 export type TaskFormState = {
   tituloTrabajo: string;
   briefIndicaciones: string;

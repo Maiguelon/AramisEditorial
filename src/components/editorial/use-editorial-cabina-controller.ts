@@ -7,6 +7,7 @@ import type {
   PlannerExecutionResult,
   PlannerOperation,
   PlannerResult,
+  PlannerTipoPieza,
 } from "@/server/modules/planner";
 import type {
   PendingPiezaTaskItem,
@@ -22,6 +23,7 @@ import {
   type ActionOutcome,
   type EditorialCabinaProps,
   type RegenerationField,
+  type RebuildOperationEditField,
   type TaskFormState,
 } from "./shared";
 
@@ -42,6 +44,8 @@ type StoryPreviewResponse = {
     historias?: string;
   };
 };
+
+const plannerTiposPieza = ["post", "reel", "story", "carousel"] as const;
 
 async function requestJson<T>(path: string, init?: RequestInit) {
   const response = await fetch(path, {
@@ -73,6 +77,216 @@ function isVisiblePeriodPieceState(estado: string) {
 
 function canGenerateHistorias(operation: PlannerOperation) {
   return operation.action === "create_piece" || operation.action === "update_piece";
+}
+
+function canRegeneratePlannerOperation(operation: PlannerOperation) {
+  return operation.action === "create_piece" || operation.action === "update_piece";
+}
+
+function isPlannerTipoPieza(value: string): value is PlannerTipoPieza {
+  return plannerTiposPieza.includes(value as PlannerTipoPieza);
+}
+
+function readOrderInput(
+  value: string,
+  fallback: number | null | undefined,
+  emptyValue: number | null | undefined,
+) {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return emptyValue;
+  }
+
+  const parsed = Number(trimmed);
+
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function readDateInput(
+  value: string,
+  emptyValue: string | null | undefined,
+) {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : emptyValue;
+}
+
+function describeOperationForPlanner(operation: PlannerOperation) {
+  return JSON.stringify(operation, null, 2);
+}
+
+function buildOperationRegenerationInstructions(params: {
+  baseInstructions: string;
+  operation: PlannerOperation;
+  specificInstructions: string;
+}) {
+  return [
+    params.baseInstructions.trim()
+      ? `Pedido general del plan:\n${params.baseInstructions.trim()}`
+      : null,
+    "Necesito una nueva variante solo para esta operacion del Planner.",
+    "Manten el mismo action de la operacion actual. Si es create_piece, devuelve una sola create_piece con pieceId=null. Si es update_piece, conserva el mismo pieceId.",
+    "No propongas cambios para otras piezas del periodo.",
+    `Operacion actual:\n${describeOperationForPlanner(params.operation)}`,
+    `Pedido especifico:\n${params.specificInstructions.trim()}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function pickReplacementOperation(
+  currentOperation: PlannerOperation,
+  operations: PlannerOperation[],
+) {
+  if (currentOperation.action === "create_piece") {
+    return operations.find((operation) => operation.action === "create_piece") ?? null;
+  }
+
+  if (currentOperation.action === "update_piece") {
+    return (
+      operations.find(
+        (operation) =>
+          operation.action === "update_piece" &&
+          operation.pieceId === currentOperation.pieceId,
+      ) ??
+      operations.find((operation) => operation.action === "update_piece") ??
+      null
+    );
+  }
+
+  return null;
+}
+
+function preservePlanSlot(
+  currentOperation: PlannerOperation,
+  replacementOperation: PlannerOperation,
+): PlannerOperation {
+  if (
+    currentOperation.action === "create_piece" &&
+    replacementOperation.action === "create_piece"
+  ) {
+    return {
+      ...replacementOperation,
+      ordenCalendario:
+        replacementOperation.ordenCalendario ?? currentOperation.ordenCalendario,
+      fechaPlanificada:
+        replacementOperation.fechaPlanificada ?? currentOperation.fechaPlanificada,
+    };
+  }
+
+  return replacementOperation;
+}
+
+function updatePlannerOperationField(
+  operation: PlannerOperation,
+  field: RebuildOperationEditField,
+  value: string,
+): PlannerOperation {
+  switch (operation.action) {
+    case "create_piece":
+      if (field === "tipoPieza") {
+        return isPlannerTipoPieza(value)
+          ? { ...operation, tipoPieza: value }
+          : operation;
+      }
+
+      if (field === "tituloTrabajo") {
+        return { ...operation, tituloTrabajo: value };
+      }
+
+      if (field === "briefIndicaciones") {
+        return {
+          ...operation,
+          briefIndicaciones: value.trim().length > 0 ? value : null,
+        };
+      }
+
+      if (field === "ordenCalendario") {
+        return {
+          ...operation,
+          ordenCalendario: readOrderInput(
+            value,
+            operation.ordenCalendario,
+            null,
+          ),
+        };
+      }
+
+      if (field === "fechaPlanificada") {
+        return {
+          ...operation,
+          fechaPlanificada: readDateInput(value, null),
+        };
+      }
+
+      return { ...operation, reason: value };
+    case "update_piece":
+      if (field === "tipoPieza") {
+        return isPlannerTipoPieza(value)
+          ? { ...operation, tipoPieza: value }
+          : { ...operation, tipoPieza: undefined };
+      }
+
+      if (field === "tituloTrabajo") {
+        return {
+          ...operation,
+          tituloTrabajo: value.trim().length > 0 ? value : undefined,
+        };
+      }
+
+      if (field === "briefIndicaciones") {
+        return {
+          ...operation,
+          briefIndicaciones: value.trim().length > 0 ? value : undefined,
+        };
+      }
+
+      if (field === "ordenCalendario") {
+        return {
+          ...operation,
+          ordenCalendario: readOrderInput(
+            value,
+            operation.ordenCalendario,
+            undefined,
+          ),
+        };
+      }
+
+      if (field === "fechaPlanificada") {
+        return {
+          ...operation,
+          fechaPlanificada: readDateInput(value, undefined),
+        };
+      }
+
+      return { ...operation, reason: value };
+    case "mark_rescheduled":
+      if (field === "ordenCalendario") {
+        return {
+          ...operation,
+          ordenCalendario: readOrderInput(
+            value,
+            operation.ordenCalendario,
+            null,
+          ),
+        };
+      }
+
+      if (field === "fechaPlanificada") {
+        return {
+          ...operation,
+          fechaPlanificada: readDateInput(value, null),
+        };
+      }
+
+      if (field === "reason") {
+        return { ...operation, reason: value };
+      }
+
+      return operation;
+    case "mark_discarded":
+      return field === "reason" ? { ...operation, reason: value } : operation;
+  }
 }
 
 function buildStorySelections(result: PlannerResult) {
@@ -152,6 +366,12 @@ export function useEditorialCabinaController({
   const [rebuildStorySelections, setRebuildStorySelections] = useState<
     Record<number, boolean>
   >({});
+  const [editingRebuildOperationIndex, setEditingRebuildOperationIndex] =
+    useState<number | null>(null);
+  const [rebuildOperationPrompt, setRebuildOperationPrompt] = useState("");
+  const [rebuildOperationBusyIndex, setRebuildOperationBusyIndex] = useState<
+    number | null
+  >(null);
   const [rebuildComposerOpen, setRebuildComposerOpen] = useState(false);
   const [rebuildTargetPeriodoId, setRebuildTargetPeriodoId] = useState<
     number | null
@@ -294,6 +514,9 @@ export function useEditorialCabinaController({
       if (current) {
         setRebuildProposal(null);
         setRebuildStorySelections({});
+        setEditingRebuildOperationIndex(null);
+        setRebuildOperationPrompt("");
+        setRebuildOperationBusyIndex(null);
         setRebuildTargetPeriodoId(null);
         setRebuildPrompt("");
       }
@@ -377,6 +600,9 @@ export function useEditorialCabinaController({
     setSelectedPeriodoId(nextPeriodoId);
     setRebuildProposal(null);
     setRebuildStorySelections({});
+    setEditingRebuildOperationIndex(null);
+    setRebuildOperationPrompt("");
+    setRebuildOperationBusyIndex(null);
     setRebuildTargetPeriodoId(null);
     setRebuildComposerOpen(false);
     setRebuildPrompt("");
@@ -412,6 +638,131 @@ export function useEditorialCabinaController({
       ...current,
       [index]: !current[index],
     }));
+  }
+
+  function toggleRebuildOperationEditor(index: number) {
+    setEditingRebuildOperationIndex((current) => (current === index ? null : index));
+    setRebuildOperationPrompt("");
+  }
+
+  function updateRebuildOperation(
+    index: number,
+    field: RebuildOperationEditField,
+    value: string,
+  ) {
+    setRebuildProposal((current) => {
+      if (!current) {
+        return current;
+      }
+
+      const operation = current.operations[index];
+
+      if (!operation) {
+        return current;
+      }
+
+      return {
+        ...current,
+        operations: current.operations.map((item, itemIndex) =>
+          itemIndex === index
+            ? updatePlannerOperationField(operation, field, value)
+            : item,
+        ),
+      };
+    });
+  }
+
+  async function regenerateRebuildOperation(index: number) {
+    const targetPeriodoId = rebuildTargetPeriodoId ?? selectedPeriodoId;
+    const currentOperation = rebuildProposal?.operations[index] ?? null;
+
+    if (
+      targetPeriodoId == null ||
+      rebuildProposal == null ||
+      currentOperation == null ||
+      !canRegeneratePlannerOperation(currentOperation) ||
+      !rebuildOperationPrompt.trim()
+    ) {
+      return;
+    }
+
+    setActionBusy("rebuild-operation-regenerate");
+    setRebuildOperationBusyIndex(index);
+    setActionOutcome(null);
+
+    try {
+      const body = await requestJson<{ result?: PlannerResult }>("/api/planner/run", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          mode: rebuildMode,
+          idPeriodo: targetPeriodoId,
+          persist: false,
+          instructions: buildOperationRegenerationInstructions({
+            baseInstructions: rebuildPrompt,
+            operation: currentOperation,
+            specificInstructions: rebuildOperationPrompt,
+          }),
+        }),
+      });
+
+      if (!body.result) {
+        throw new Error("El Planner no devolvio una variante util.");
+      }
+
+      const replacementOperation = pickReplacementOperation(
+        currentOperation,
+        body.result.operations,
+      );
+
+      if (!replacementOperation) {
+        throw new Error(
+          "El Planner no devolvio una operacion compatible para reemplazar esta pieza del plan.",
+        );
+      }
+
+      const nextOperation = preservePlanSlot(currentOperation, replacementOperation);
+
+      setRebuildProposal((current) =>
+        current
+          ? {
+              ...current,
+              operations: current.operations.map((operation, operationIndex) =>
+                operationIndex === index ? nextOperation : operation,
+              ),
+            }
+          : current,
+      );
+      setRebuildStorySelections((current) => {
+        const nextSelections = { ...current };
+
+        if (canGenerateHistorias(nextOperation)) {
+          nextSelections[index] = nextOperation.generateHistorias;
+        } else {
+          delete nextSelections[index];
+        }
+
+        return nextSelections;
+      });
+      setRebuildOperationPrompt("");
+      setActionOutcome({
+        title: "Pieza del plan re-generada",
+        detail: body.result.summary,
+        tone: "success",
+      });
+    } catch (error) {
+      setActionOutcome({
+        title: "Re-generacion del plan fallo",
+        detail:
+          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+        tone: "danger",
+      });
+    } finally {
+      setActionBusy(null);
+      setRebuildOperationBusyIndex(null);
+    }
   }
 
   async function createPeriodo() {
@@ -477,6 +828,9 @@ export function useEditorialCabinaController({
       selectTask(null);
       setRebuildProposal(null);
       setRebuildStorySelections({});
+      setEditingRebuildOperationIndex(null);
+      setRebuildOperationPrompt("");
+      setRebuildOperationBusyIndex(null);
       setRebuildTargetPeriodoId(null);
       setRebuildPrompt("");
       setRebuildComposerOpen(true);
@@ -758,6 +1112,8 @@ export function useEditorialCabinaController({
 
       setRebuildProposal(body.result);
       setRebuildStorySelections(buildStorySelections(body.result));
+      setEditingRebuildOperationIndex(null);
+      setRebuildOperationPrompt("");
       setRebuildTargetPeriodoId(selectedPeriodoId);
       setActionOutcome({
         title: isCreatingPeriodoPlan
@@ -820,6 +1176,9 @@ export function useEditorialCabinaController({
       setSelectedPeriodoId(rebuildTargetPeriodoId);
       setRebuildProposal(null);
       setRebuildStorySelections({});
+      setEditingRebuildOperationIndex(null);
+      setRebuildOperationPrompt("");
+      setRebuildOperationBusyIndex(null);
       setRebuildTargetPeriodoId(null);
       setRebuildComposerOpen(false);
       setRebuildPrompt("");
@@ -881,10 +1240,14 @@ export function useEditorialCabinaController({
     rebuildPrompt,
     rebuildProposal,
     rebuildStorySelections,
+    editingRebuildOperationIndex,
+    rebuildOperationPrompt,
+    rebuildOperationBusyIndex,
     rebuildComposerOpen,
     actionBusy,
     actionOutcome,
     setRebuildPrompt,
+    setRebuildOperationPrompt,
     setRegenPrompt,
     setRecreatePiecePrompt,
     setCreatePeriodStartDate,
@@ -905,6 +1268,9 @@ export function useEditorialCabinaController({
     handleSelectReviewPeriod,
     handleSelectTaskById,
     toggleRebuildOperationHistorias,
+    toggleRebuildOperationEditor,
+    updateRebuildOperation,
+    regenerateRebuildOperation,
     createPeriodo,
     savePendingTask,
     regenerateField,

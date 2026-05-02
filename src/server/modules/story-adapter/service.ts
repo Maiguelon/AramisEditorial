@@ -3,8 +3,13 @@ import {
   normalizeOpenAIError,
   OpenAIConfigurationError,
 } from "@/lib/openai";
+import {
+  buildStoryConfiguracionInstructions,
+  getConfiguracionEditorial,
+} from "@/server/modules/configuracion-editorial";
 import { prisma } from "@/server/shared";
 
+import type { ConfiguracionEditorialItem } from "@/server/modules/configuracion-editorial";
 import type {
   RunStoryAdapterOptions,
   StoryAdapterBatchExecutionResult,
@@ -512,7 +517,9 @@ function buildStoryAdapterResponseSchema() {
   };
 }
 
-function buildStoryAdapterDeveloperInstructions() {
+function buildStoryAdapterDeveloperInstructions(
+  editorialConfig?: ConfiguracionEditorialItem,
+) {
   return [
     "Sos Story Adapter del MVP editorial de una agencia de marketing digital.",
     "Tu tarea es devolver SOLO JSON valido que respete el schema indicado.",
@@ -522,8 +529,13 @@ function buildStoryAdapterDeveloperInstructions() {
     "- Adaptá la pieza a formato historias, no copies linealmente draft o caption.",
     "- Si existen draft o caption, usalos como base principal.",
     "- La salida debe ser breve, escaneable y pensada para una secuencia de 3 a 5 historias.",
-    "- Usa separadores claros dentro del string, por ejemplo Story 1 / Story 2 / Story 3.",
+    "- Usa separadores claros en espanol: Historia 1 / Historia 2 / Historia 3. No uses labels en ingles.",
+    "- Cada historia debe tener 1 idea y 1-3 lineas cortas; evita bloques con muchas vinetas.",
+    "- Cuando sume, inclui un micro-CTA o pregunta simple en la ultima historia.",
     "- Mantene el tono del cliente y cerrá con CTA cuando tenga sentido.",
+    ...(editorialConfig
+      ? [buildStoryConfiguracionInstructions(editorialConfig)]
+      : []),
   ].join("\n");
 }
 
@@ -546,6 +558,7 @@ async function runSingleStoryAdapterWithOpenAI(
   instructions?: string | null,
 ): Promise<StoryAdapterSingleResult> {
   const context = await loadSinglePieceContext(idPieza);
+  const editorialConfig = await getConfiguracionEditorial();
   const payload = buildStoryAdapterPayload(context, instructions);
 
   let client;
@@ -573,11 +586,11 @@ async function runSingleStoryAdapterWithOpenAI(
         {
           role: "developer",
           content: [
-            buildStoryAdapterDeveloperInstructions(),
+            buildStoryAdapterDeveloperInstructions(editorialConfig),
             "- Usa draft como base principal cuando exista. Caption y brief son apoyo secundario.",
             "- Respeta cliente.especificacionesContenido como regla operativa cuando exista.",
             "- Devuelve entre 3 y 5 slides maximo.",
-            "- Cada slide debe ser MUY corto.",
+            "- Cada slide debe ser MUY corto, idealmente menos de 14 palabras por linea.",
             "- Deja una linea en blanco entre slides.",
             "- Evita parrafos largos y bloques de contacto extensos.",
           ].join("\n"),

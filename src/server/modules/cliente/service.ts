@@ -68,6 +68,40 @@ function readOptionalBoolean(value: unknown) {
   return value;
 }
 
+function normalizeCatalogLabel(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+async function resolveRubroId(rubro: string) {
+  const normalizedRubro = normalizeCatalogLabel(rubro);
+  const existingRubro = await prisma.rubro.findFirst({
+    where: {
+      rubro: {
+        equals: normalizedRubro,
+        mode: "insensitive",
+      },
+    },
+    select: {
+      idRubro: true,
+    },
+  });
+
+  if (existingRubro) {
+    return existingRubro.idRubro;
+  }
+
+  const createdRubro = await prisma.rubro.create({
+    data: {
+      rubro: normalizedRubro,
+    },
+    select: {
+      idRubro: true,
+    },
+  });
+
+  return createdRubro.idRubro;
+}
+
 function parseLineamiento(raw: unknown): LineamientoClienteInput | undefined {
   if (raw == null) {
     return undefined;
@@ -96,7 +130,7 @@ export function parseCreateClienteInput(raw: unknown): CreateClienteInput {
 
   return {
     nombre: readRequiredString(input.nombre, "nombre"),
-    rubro: readRequiredString(input.rubro, "rubro"),
+    rubro: normalizeCatalogLabel(readRequiredString(input.rubro, "rubro")),
     notasGenerales: readOptionalString(input.notasGenerales),
     notasEstrategicas: readOptionalString(input.notasEstrategicas),
     especificacionesContenido: readOptionalString(input.especificacionesContenido),
@@ -169,21 +203,17 @@ export async function getClienteById(idCliente: number): Promise<ClienteListItem
 }
 
 export async function createCliente(input: CreateClienteInput): Promise<ClienteListItem> {
+  const idRubro = await resolveRubroId(input.rubro);
   const cliente = await prisma.cliente.create({
     data: {
       nombre: input.nombre,
+      idRubro,
       activo: input.activo ?? true,
       notasGenerales: input.notasGenerales,
       notasEstrategicas: input.notasEstrategicas,
       especificacionesContenido: input.especificacionesContenido,
       bloqueCierreCaption: input.bloqueCierreCaption,
       datosContacto: input.datosContacto,
-      rubro: {
-        connectOrCreate: {
-          where: { rubro: input.rubro },
-          create: { rubro: input.rubro },
-        },
-      },
       ...(input.lineamiento
         ? {
             lineamiento: {
@@ -211,6 +241,7 @@ export async function updateCliente(
   input: CreateClienteInput,
 ): Promise<ClienteListItem> {
   await findClienteById(idCliente);
+  const idRubro = await resolveRubroId(input.rubro);
 
   const cliente = await prisma.cliente.update({
     where: {
@@ -218,18 +249,13 @@ export async function updateCliente(
     },
     data: {
       nombre: input.nombre,
+      idRubro,
       activo: input.activo ?? true,
       notasGenerales: input.notasGenerales,
       notasEstrategicas: input.notasEstrategicas,
       especificacionesContenido: input.especificacionesContenido,
       bloqueCierreCaption: input.bloqueCierreCaption,
       datosContacto: input.datosContacto,
-      rubro: {
-        connectOrCreate: {
-          where: { rubro: input.rubro },
-          create: { rubro: input.rubro },
-        },
-      },
       ...(input.lineamiento
         ? {
             lineamiento: {

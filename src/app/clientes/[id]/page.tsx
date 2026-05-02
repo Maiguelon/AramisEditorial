@@ -16,6 +16,7 @@ import {
   listPlanesComerciales,
   type PlanComercialListItem,
 } from "@/server/modules/plan-comercial";
+import { listRubros, type RubroListItem } from "@/server/modules/rubro";
 import { ClienteFicha } from "@/components/cliente-ficha";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +26,16 @@ type ClientePageData = {
   planes: PlanComercialListItem[];
   periodos: PeriodoEditorialListItem[];
   piezas: PiezaContenidoListItem[];
+  rubros: RubroListItem[];
   initialPeriodoId: number | null;
 };
 
 async function loadClientePageData(idCliente: number): Promise<ClientePageData> {
-  const [cliente, planes, periodos] = await Promise.all([
+  const [cliente, planes, periodos, rubros] = await Promise.all([
     getClienteById(idCliente),
     listPlanesComerciales({ idCliente }),
     listPeriodosEditoriales({ idCliente }),
+    listRubros(),
   ]);
 
   const initialPeriodoId = periodos[0]?.idPeriodo ?? null;
@@ -45,6 +48,7 @@ async function loadClientePageData(idCliente: number): Promise<ClientePageData> 
     planes,
     periodos,
     piezas,
+    rubros,
     initialPeriodoId,
   };
 }
@@ -79,6 +83,7 @@ export default async function ClientePage({
       initialPlanes={data.planes}
       initialPeriodos={data.periodos}
       initialPiezas={data.piezas}
+      initialRubros={data.rubros}
       initialPeriodoId={data.initialPeriodoId}
     />
   );

@@ -8,10 +8,15 @@ import {
   normalizeOpenAIError,
   OpenAIConfigurationError,
 } from "@/lib/openai";
+import {
+  buildPlannerConfiguracionInstructions,
+  getConfiguracionEditorial,
+} from "@/server/modules/configuracion-editorial";
 import { runStoryAdapterAndPersist } from "@/server/modules/story-adapter";
 import { runWriterAndPersist } from "@/server/modules/writer";
 import { prisma } from "@/server/shared";
 
+import type { ConfiguracionEditorialItem } from "@/server/modules/configuracion-editorial";
 import type {
   CreatePieceOperation,
   PlannerExecutionResult,
@@ -628,7 +633,7 @@ function chooseNextTipoPieza(
     (acc, pieza) => {
       const tipo = pieza.tipoPieza.toLowerCase();
 
-      if (tipo === "post") {
+      if (tipo === "post" || tipo === "carousel") {
         acc.post += 1;
       }
 
@@ -870,7 +875,11 @@ function detectTipoPiezaFromInstructions(
 ): PlannerTipoPieza | null {
   const normalized = instructions.toLowerCase();
 
-  if (normalized.includes("carousel")) {
+  if (
+    normalized.includes("carousel") ||
+    normalized.includes("carrousel") ||
+    normalized.includes("carrusel")
+  ) {
     return "carousel";
   }
 
@@ -1329,7 +1338,10 @@ function buildPlannerResponseSchema() {
   };
 }
 
-function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
+function buildPlannerDeveloperInstructions(
+  input: PlannerRunInput,
+  editorialConfig?: ConfiguracionEditorialItem,
+) {
   return [
     "Sos Planner del MVP editorial de una agencia de marketing digital.",
     "Tu tarea es devolver SOLO JSON valido que respete el schema indicado.",
@@ -1340,6 +1352,9 @@ function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
     "- No toques piezas con estado aprobada o publicada salvo instruccion explicita.",
     "- En replan prioriza piezas no aprobadas.",
     "- Si el input implica reemplazo, marca la anterior y crea una nueva.",
+    "- Si requestedInstructions usa verbos como agregar, sumar, incluir, extra o nueva pieza, crea una pieza adicional sin descartar ni reemplazar piezas existentes, salvo que tambien pida explicitamente reemplazar, sacar o descartar.",
+    "- Es valido exceder momentaneamente el volumen del plan comercial cuando la instruccion pide una pieza extra o una excepcion puntual.",
+    "- Solo uses mark_discarded cuando la instruccion pida reemplazar/sacar/descartar o cuando una pieza contradiga claramente la instruccion.",
     "- Si requestedInstructions viene informado, usalo como instruccion operativa principal del replan.",
     "- Salvo instruccion en contrario, al menos una pieza del periodo debe apuntar a conversion.",
     "- Si no hay cambios necesarios, devolve operations como array vacio.",
@@ -1349,6 +1364,12 @@ function buildPlannerDeveloperInstructions(input: PlannerRunInput) {
     "- Evitá generateHistorias=true para piezas tipo story, porque ya nacen como historias.",
     "- fechaPlanificada debe usar YYYY-MM-DD cuando exista.",
     "- tipoPieza debe ser post, reel, story o carousel.",
+    "- Usa tipoPieza=carousel cuando una pieza estatica de feed necesite varias placas: pasos, lista, comparativa, proceso, mitos, antes/despues o desarrollo por etapas.",
+    "- Usa tipoPieza=post cuando una pieza estatica de feed funcione como una sola placa con una idea unica y directa.",
+    "- No escribas la marca 'carrousel' ni 'una sola página' en tituloTrabajo ni briefIndicaciones; Writer la agregara al comienzo del draft segun tipoPieza.",
+    ...(editorialConfig
+      ? [buildPlannerConfiguracionInstructions(editorialConfig)]
+      : []),
   ].join("\n");
 }
 
@@ -1739,6 +1760,7 @@ export async function runPlannerWithOpenAI(
 ): Promise<PlannerResult> {
   const normalizedInput = parsePlannerRunInput(input);
   const context = await loadPlannerStubContext(normalizedInput);
+  const editorialConfig = await getConfiguracionEditorial();
   const payload = buildPlannerContextPayload(context, normalizedInput);
 
   let client;
@@ -1765,7 +1787,10 @@ export async function runPlannerWithOpenAI(
       input: [
         {
           role: "developer",
-          content: buildPlannerDeveloperInstructions(normalizedInput),
+          content: buildPlannerDeveloperInstructions(
+            normalizedInput,
+            editorialConfig,
+          ),
         },
         {
           role: "user",

@@ -164,3 +164,24 @@ model PiezaContenido {
   @@index([idEstadoPieza])
   @@map("pieza_contenido")
 }
+
+model ConfiguracionEditorial {
+  idConfiguracion             Int      @id @default(autoincrement()) @map("id_configuracion")
+  clave                       String   @unique @default("global")
+  vozMarcaBase                String   @map("voz_marca_base") @db.Text
+  reglasSeguridad             String   @map("reglas_seguridad") @db.Text
+  plannerObjetivo             String   @map("planner_objetivo") @db.Text
+  plannerCriterioFormato      String   @map("planner_criterio_formato") @db.Text
+  plannerCriterioHistorias    String   @map("planner_criterio_historias") @db.Text
+  writerDraftEstructura       String   @map("writer_draft_estructura") @db.Text
+  writerCaptionEstructura     String   @map("writer_caption_estructura") @db.Text
+  storyEstructura             String   @map("story_estructura") @db.Text
+  instruccionesExtraGlobales  String?  @map("instrucciones_extra_globales") @db.Text
+  instruccionesExtraPlanner   String?  @map("instrucciones_extra_planner") @db.Text
+  instruccionesExtraWriter    String?  @map("instrucciones_extra_writer") @db.Text
+  instruccionesExtraStory     String?  @map("instrucciones_extra_story") @db.Text
+  createdAt                   DateTime @default(now()) @map("created_at")
+  updatedAt                   DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracion_editorial")
+}

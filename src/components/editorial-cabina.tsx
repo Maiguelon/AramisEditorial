@@ -91,20 +91,59 @@ export function EditorialCabina(props: EditorialCabinaProps) {
             const canGenerateHistorias =
               operation.action === "create_piece" ||
               operation.action === "update_piece";
+            const canRegenerate = canGenerateHistorias;
+            const canEdit =
+              operation.action === "create_piece" ||
+              operation.action === "update_piece" ||
+              operation.action === "mark_discarded" ||
+              operation.action === "mark_rescheduled";
+            const canEditPlanFields =
+              operation.action === "create_piece" ||
+              operation.action === "update_piece";
+            const ordenCalendario =
+              operation.action === "create_piece" ||
+              operation.action === "update_piece" ||
+              operation.action === "mark_rescheduled"
+                ? operation.ordenCalendario
+                : null;
+            const fechaPlanificada =
+              operation.action === "create_piece" ||
+              operation.action === "update_piece" ||
+              operation.action === "mark_rescheduled"
+                ? operation.fechaPlanificada
+                : null;
 
             return {
               index,
               action: operation.action,
               reason: operation.reason,
               label: describePlannerOperation(operation),
+              canEdit,
+              canRegenerate,
               canGenerateHistorias,
               generateHistorias: canGenerateHistorias
                 ? (controller.rebuildStorySelections[index] ??
                   operation.generateHistorias)
                 : false,
+              tipoPieza: canEditPlanFields
+                ? (operation.tipoPieza ?? null)
+                : null,
+              tituloTrabajo: canEditPlanFields
+                ? (operation.tituloTrabajo ?? null)
+                : null,
+              briefIndicaciones: canEditPlanFields
+                ? (operation.briefIndicaciones ?? null)
+                : null,
+              ordenCalendario:
+                ordenCalendario != null ? String(ordenCalendario) : "",
+              fechaPlanificada:
+                fechaPlanificada != null ? fechaPlanificada : "",
             };
           }) ?? []
         }
+        editingRebuildOperationIndex={controller.editingRebuildOperationIndex}
+        rebuildOperationPrompt={controller.rebuildOperationPrompt}
+        rebuildOperationBusyIndex={controller.rebuildOperationBusyIndex}
         rebuildComposerOpen={controller.rebuildComposerOpen}
         actionBusy={controller.actionBusy}
         onSelectTaskById={controller.handleSelectTaskById}
@@ -125,6 +164,12 @@ export function EditorialCabina(props: EditorialCabinaProps) {
         onToggleRebuildOperationHistorias={
           controller.toggleRebuildOperationHistorias
         }
+        onToggleRebuildOperationEditor={controller.toggleRebuildOperationEditor}
+        onRebuildOperationFieldChange={controller.updateRebuildOperation}
+        onRebuildOperationPromptChange={controller.setRebuildOperationPrompt}
+        onRegenerateRebuildOperation={(index) => {
+          void controller.regenerateRebuildOperation(index);
+        }}
         onToggleRebuildComposer={controller.toggleRebuildComposer}
         onPreviewRebuild={() => {
           void controller.previewRebuildPeriodo();

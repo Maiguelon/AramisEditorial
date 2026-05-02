@@ -5,6 +5,8 @@ import type {
 import {
   truncate,
   type RegenerationField,
+  type RebuildOperationEditField,
+  type RebuildProposalOperationItem,
   type TaskFormState,
 } from "./shared";
 
@@ -30,14 +32,10 @@ type PendingTaskWorkspaceProps = {
   isCreatingPeriodoPlan: boolean;
   rebuildPrompt: string;
   rebuildProposalSummary: string | null;
-  rebuildProposalOperations: Array<{
-    index: number;
-    action: string;
-    reason: string;
-    label: string;
-    canGenerateHistorias: boolean;
-    generateHistorias: boolean;
-  }>;
+  rebuildProposalOperations: RebuildProposalOperationItem[];
+  editingRebuildOperationIndex: number | null;
+  rebuildOperationPrompt: string;
+  rebuildOperationBusyIndex: number | null;
   rebuildComposerOpen: boolean;
   actionBusy: string | null;
   onSelectTaskById: (taskId: number) => void;
@@ -52,6 +50,14 @@ type PendingTaskWorkspaceProps = {
   onRecreatePiece: () => void;
   onRebuildPromptChange: (value: string) => void;
   onToggleRebuildOperationHistorias: (index: number) => void;
+  onToggleRebuildOperationEditor: (index: number) => void;
+  onRebuildOperationFieldChange: (
+    index: number,
+    field: RebuildOperationEditField,
+    value: string,
+  ) => void;
+  onRebuildOperationPromptChange: (value: string) => void;
+  onRegenerateRebuildOperation: (index: number) => void;
   onToggleRebuildComposer: () => void;
   onPreviewRebuild: () => void;
   onApplyRebuild: () => void;
@@ -132,6 +138,179 @@ function buildPieceLabels(
   );
 }
 
+function isEditablePlanPieceOperation(operation: RebuildProposalOperationItem) {
+  return operation.action === "create_piece" || operation.action === "update_piece";
+}
+
+function hasEditableSchedule(operation: RebuildProposalOperationItem) {
+  return (
+    isEditablePlanPieceOperation(operation) ||
+    operation.action === "mark_rescheduled"
+  );
+}
+
+type PlannerOperationEditorProps = {
+  operation: RebuildProposalOperationItem;
+  operationPrompt: string;
+  busyIndex: number | null;
+  onFieldChange: (
+    index: number,
+    field: RebuildOperationEditField,
+    value: string,
+  ) => void;
+  onPromptChange: (value: string) => void;
+  onRegenerate: (index: number) => void;
+};
+
+function PlannerOperationEditor({
+  operation,
+  operationPrompt,
+  busyIndex,
+  onFieldChange,
+  onPromptChange,
+  onRegenerate,
+}: PlannerOperationEditorProps) {
+  const isBusy = busyIndex === operation.index;
+  const canEditPlanFields = isEditablePlanPieceOperation(operation);
+  const canEditSchedule = hasEditableSchedule(operation);
+
+  return (
+    <div className="planner-operation-editor">
+      {canEditPlanFields ? (
+        <div className="planner-operation-editor-grid">
+          <label className="field-block">
+            <span className="field-label">Formato</span>
+            <select
+              className="field"
+              value={operation.tipoPieza ?? ""}
+              onChange={(event) =>
+                onFieldChange(operation.index, "tipoPieza", event.target.value)
+              }
+            >
+              {operation.action === "update_piece" ? (
+                <option value="">Sin cambio</option>
+              ) : null}
+              <option value="post">Una sola pagina</option>
+              <option value="carousel">Carrousel</option>
+              <option value="reel">Reel</option>
+              <option value="story">Historia</option>
+            </select>
+          </label>
+          <label className="field-block">
+            <span className="field-label">Titulo</span>
+            <input
+              className="field"
+              type="text"
+              value={operation.tituloTrabajo ?? ""}
+              onChange={(event) =>
+                onFieldChange(
+                  operation.index,
+                  "tituloTrabajo",
+                  event.target.value,
+                )
+              }
+              placeholder={
+                operation.action === "update_piece"
+                  ? "Sin cambio de titulo"
+                  : "Titulo de trabajo"
+              }
+            />
+          </label>
+          <label className="field-block planner-operation-editor-full">
+            <span className="field-label">Idea / indicaciones</span>
+            <textarea
+              className="field field-textarea field-textarea-compact"
+              value={operation.briefIndicaciones ?? ""}
+              onChange={(event) =>
+                onFieldChange(
+                  operation.index,
+                  "briefIndicaciones",
+                  event.target.value,
+                )
+              }
+              placeholder="Brief para writer"
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {canEditSchedule ? (
+        <div className="planner-operation-editor-grid planner-operation-editor-schedule">
+          <label className="field-block">
+            <span className="field-label">Orden</span>
+            <input
+              className="field"
+              type="number"
+              min="1"
+              value={operation.ordenCalendario}
+              onChange={(event) =>
+                onFieldChange(
+                  operation.index,
+                  "ordenCalendario",
+                  event.target.value,
+                )
+              }
+              placeholder="Sin cambio"
+            />
+          </label>
+          <label className="field-block">
+            <span className="field-label">Fecha planificada</span>
+            <input
+              className="field"
+              type="date"
+              value={operation.fechaPlanificada}
+              onChange={(event) =>
+                onFieldChange(
+                  operation.index,
+                  "fechaPlanificada",
+                  event.target.value,
+                )
+              }
+            />
+          </label>
+        </div>
+      ) : null}
+
+      <label className="field-block">
+        <span className="field-label">Motivo interno</span>
+        <textarea
+          className="field field-textarea field-textarea-compact"
+          value={operation.reason}
+          onChange={(event) =>
+            onFieldChange(operation.index, "reason", event.target.value)
+          }
+          placeholder="Por que se propone esta operacion"
+        />
+      </label>
+
+      {operation.canRegenerate ? (
+        <div className="planner-operation-regenerate">
+          <label className="field-block">
+            <span className="field-label">Input especifico para re-generar</span>
+            <textarea
+              className="field field-textarea field-textarea-compact"
+              value={operationPrompt}
+              disabled={isBusy}
+              onChange={(event) => onPromptChange(event.target.value)}
+              placeholder="Ej: que sea mas comercial, con foco en objeciones y sin sonar medico."
+            />
+          </label>
+          <div className="planner-operation-regenerate-actions">
+            <button
+              className="mini-action mini-action-primary"
+              type="button"
+              disabled={!operationPrompt.trim() || isBusy}
+              onClick={() => onRegenerate(operation.index)}
+            >
+              {isBusy ? "Re-generando..." : "Re-generar esta pieza"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function PendingTaskWorkspace({
   hasSelectedPeriodo,
   selectedTask,
@@ -151,6 +330,9 @@ export function PendingTaskWorkspace({
   rebuildPrompt,
   rebuildProposalSummary,
   rebuildProposalOperations,
+  editingRebuildOperationIndex,
+  rebuildOperationPrompt,
+  rebuildOperationBusyIndex,
   rebuildComposerOpen,
   actionBusy,
   onSelectTaskById,
@@ -165,6 +347,10 @@ export function PendingTaskWorkspace({
   onRecreatePiece,
   onRebuildPromptChange,
   onToggleRebuildOperationHistorias,
+  onToggleRebuildOperationEditor,
+  onRebuildOperationFieldChange,
+  onRebuildOperationPromptChange,
+  onRegenerateRebuildOperation,
   onToggleRebuildComposer,
   onPreviewRebuild,
   onApplyRebuild,
@@ -272,7 +458,10 @@ export function PendingTaskWorkspace({
                 <button
                   className="mini-action mini-action-primary"
                   type="button"
-                  disabled={actionBusy === "rebuild-apply"}
+                  disabled={
+                    actionBusy === "rebuild-apply" ||
+                    actionBusy === "rebuild-operation-regenerate"
+                  }
                   onClick={onApplyRebuild}
                 >
                   {actionBusy === "rebuild-apply"
@@ -285,26 +474,63 @@ export function PendingTaskWorkspace({
               <div className="workspace-rebuild-preview">
                 <strong>{rebuildProposalSummary}</strong>
                 <div className="workspace-rebuild-preview-list">
-                  {rebuildProposalOperations.map((operation) => (
-                    <article key={`${operation.action}-${operation.index}`}>
+                  {rebuildProposalOperations.map((operation) => {
+                    const isEditing =
+                      editingRebuildOperationIndex === operation.index;
+
+                    return (
+                    <article
+                      key={`${operation.action}-${operation.index}`}
+                      className={
+                        isEditing
+                          ? "workspace-rebuild-operation is-editing"
+                          : "workspace-rebuild-operation"
+                      }
+                    >
                       <div className="workspace-rebuild-operation-head">
                         <strong>{operation.label}</strong>
-                        {operation.canGenerateHistorias ? (
-                          <label className="story-generation-toggle">
-                            <input
-                              type="checkbox"
-                              checked={operation.generateHistorias}
-                              onChange={() =>
-                                onToggleRebuildOperationHistorias(operation.index)
+                        <div className="workspace-rebuild-operation-actions">
+                          {operation.canGenerateHistorias ? (
+                            <label className="story-generation-toggle">
+                              <input
+                                type="checkbox"
+                                checked={operation.generateHistorias}
+                                onChange={() =>
+                                  onToggleRebuildOperationHistorias(
+                                    operation.index,
+                                  )
+                                }
+                              />
+                              <span>Historias</span>
+                            </label>
+                          ) : null}
+                          {operation.canEdit ? (
+                            <button
+                              className="mini-action mini-action-compact"
+                              type="button"
+                              onClick={() =>
+                                onToggleRebuildOperationEditor(operation.index)
                               }
-                            />
-                            <span>Historias</span>
-                          </label>
-                        ) : null}
+                            >
+                              {isEditing ? "Cerrar" : "Editar"}
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
                       <p>{operation.reason}</p>
+                      {isEditing ? (
+                        <PlannerOperationEditor
+                          operation={operation}
+                          operationPrompt={rebuildOperationPrompt}
+                          busyIndex={rebuildOperationBusyIndex}
+                          onFieldChange={onRebuildOperationFieldChange}
+                          onPromptChange={onRebuildOperationPromptChange}
+                          onRegenerate={onRegenerateRebuildOperation}
+                        />
+                      ) : null}
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
