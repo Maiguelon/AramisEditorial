@@ -1,53 +1,63 @@
 # Aramis Editorial MVP
 
-Cabina editorial interna para agencias, equipos de contenido y portfolios tecnicos que quieran mostrar un flujo real de planificacion, redaccion y revision asistida por agentes.
+An internal editorial cockpit for agencies, content teams, and technical portfolios that want to show a real AI-assisted workflow for planning, writing, and reviewing social content.
 
-Aramis organiza clientes, planes comerciales, periodos editoriales y piezas de contenido. Sobre esa base corre un set de agentes validado por backend: Planner, Writer y Story Adapter. Puede funcionar 100% en modo `stub` para demos sin tokens, o con OpenAI para generacion real.
+Aramis organizes clients, commercial plans, editorial periods, and content pieces. On top of that operational layer, it runs a backend-validated agent system: Planner, Writer, Story Adapter, and a deterministic Orchestrator.
 
-## Que problema resuelve
+The app can run fully in `stub` mode for safe public demos with no AI tokens, or with OpenAI providers for real generation.
 
-En una operacion editorial chica o mediana, el caos suele aparecer en tres lugares:
+> Note: the README is in English for reviewers, recruiters, and open-source users. The product UI and generated editorial content are intentionally Spanish-first, because the MVP was built around a Spanish-language editorial operation.
 
-- que hay que publicar este periodo;
-- como transformar inputs del cliente en piezas concretas;
-- como revisar drafts, captions e historias sin perder contexto.
+**Live demo:** [cabina.aramis.agency](https://cabina.aramis.agency) — runs in deterministic `stub` mode, so anyone can click through the full flow without consuming OpenAI tokens.
 
-Aramis centraliza ese flujo:
+![Architecture diagram](public/architecture.png)
 
-- alta y ficha de clientes;
-- planes comerciales por volumen de posts/reels;
-- creacion de periodos editoriales;
-- generacion o re-generacion de planes;
-- edicion previa del plan antes de hidratar contenido;
-- revision interna pieza por pieza;
-- configuracion editorial diaria sin tocar prompts crudos.
+## What It Solves
 
-## Estado del proyecto
+Small and mid-sized editorial operations usually become messy in three places:
 
-MVP funcional. No es todavia un SaaS completo.
+- deciding what should be published in a given period;
+- turning client context into concrete posts, carousels, reels, and stories;
+- reviewing drafts, captions, and story adaptations without losing strategic context.
 
-Incluye:
+Aramis centralizes that workflow:
 
-- app Next.js con App Router;
-- Postgres via Prisma;
-- cabina editorial;
-- modulo de clientes;
-- configuracion editorial global;
-- APIs internas para Planner, Writer, Story Adapter y Orquestador;
-- providers `stub` y `openai`;
-- migraciones y seeds base.
+- client onboarding and client profile management;
+- editorial guidelines per client;
+- commercial plans with post/reel volumes;
+- editorial period creation;
+- AI-assisted plan generation;
+- manual review and editing before a plan is applied;
+- piece-level draft, caption, and story generation;
+- day-to-day editorial settings without exposing raw system prompts.
 
-No incluye todavia:
+## Project Status
 
-- autenticacion;
-- multi-tenant real;
-- permisos por rol;
-- cola de jobs;
-- storage de imagenes;
-- tests automatizados formales;
-- billing ni rate limiting.
+This is a functional MVP, not a full SaaS product yet.
 
-Si vas a deployarlo con datos reales, protege el acceso con auth, password, Vercel Protection o middleware.
+Included:
+
+- Next.js app with App Router;
+- PostgreSQL persistence through Prisma;
+- editorial cockpit;
+- client management module;
+- global editorial configuration screen;
+- internal APIs for Planner, Writer, Story Adapter, and Orchestrator;
+- `stub` and `openai` providers;
+- Prisma migrations and seed scripts.
+
+Not included yet:
+
+- authentication;
+- true multi-tenancy;
+- role-based permissions;
+- background job queue;
+- image storage;
+- formal automated test coverage;
+- billing;
+- rate limiting.
+
+If you deploy it with real data, protect access with authentication, Vercel Deployment Protection, middleware, or a private environment.
 
 ## Stack
 
@@ -57,203 +67,121 @@ Si vas a deployarlo con datos reales, protege el acceso con auth, password, Verc
 - Prisma 7
 - PostgreSQL
 - OpenAI SDK
-- CSS global custom, sin UI kit externo
+- Custom global CSS, no external UI kit
 
-## Secciones de la app
+## Design Decisions
 
-### Editorial
+A few choices that shaped the system more than any line of code:
 
-Ruta: `/`
+- **Operations pattern over direct generation.** The Planner does not write content pieces straight into the database. It returns reviewable operations (`create_piece`, `update_piece`, `mark_discarded`, `mark_rescheduled`), each with a `reason`. A human reviews and approves before anything persists. Trade-off: more steps, much better auditability and trust. This is the boundary that turns "AI suggestions" into "editorial decisions".
+- **Strict JSON Schema for every LLM call.** Every agent (Planner, Writer, Story Adapter) returns shape-validated JSON. The backend rejects anything that breaks the contract. This kills entire classes of free-form drift in production.
+- **Deterministic `stub` provider as a first-class citizen.** Every agent has two providers: `stub` (deterministic, free, no LLM call) and `openai`. They share the same contract. The public demo runs entirely in `stub` mode — reviewers see the full UX without spending tokens. CI can run on stubs. Real generation is one env var away.
+- **Agent separation by responsibility.** Planner decides, Writer drafts, Story Adapter transforms. One LLM call per concern, never a do-everything prompt. Each agent is small enough to reason about in isolation, and failures stay scoped.
+- **Deterministic Orchestrator.** The Orchestrator that resolves events and triggers agent flows does not use an LLM. Routing rules belong in code; LLMs belong inside leaf nodes.
+- **No auth in the MVP, by design.** Demo (`stub`, public) and internal (`openai`, protected) live as separate deployments from the same codebase, controlled by env vars and DB. Adding auth comes when there's a real user model to protect, not before.
+- **Editorial settings exposed as a non-technical surface, hard rules kept in code.** Operators can tune voice, safety, and structural preferences from `/configuracion`. The contracts that prevent the system from breaking (JSON shape, format invariants) stay in code where they cannot be edited by accident.
 
-Es la cabina principal.
+## Main App Areas
 
-Permite:
+### Editorial Cockpit
 
-- elegir periodos editoriales;
-- crear un periodo nuevo desde un plan comercial;
-- generar el plan del periodo;
-- editar operaciones del Planner antes de guardarlas;
-- re-generar una pieza del plan con input especifico;
-- decidir si una pieza genera historias;
-- revisar draft, caption e historias;
-- aprobar o guardar iteraciones.
+Route: `/`
 
-### Clientes
+The main operational workspace.
 
-Ruta: `/clientes`
+It supports:
 
-Permite:
+- selecting editorial periods;
+- creating a new period from an active commercial plan;
+- generating an editorial plan;
+- editing Planner operations before applying them;
+- regenerating one planned piece with specific instructions;
+- deciding whether a piece should generate stories;
+- reviewing drafts, captions, and stories;
+- saving iterations or approving work internally.
 
-- listar clientes por rubro y estado;
-- crear clientes;
-- editar ficha individual;
-- mantener lineamientos editoriales;
-- crear planes comerciales;
-- revisar periodos y piezas del cliente;
-- cargar contenido retroactivo.
+### Clients
 
-### Configuracion
+Route: `/clientes`
 
-Ruta: `/configuracion`
+It supports:
 
-Pensada para usuarios no tecnicos y demos open source.
+- listing clients by industry and status;
+- creating clients;
+- editing individual client profiles;
+- maintaining editorial guidelines;
+- creating commercial plans;
+- reviewing periods and pieces for each client;
+- adding retroactive content.
 
-Permite ajustar:
+### Editorial Settings
 
-- voz base;
-- reglas de seguridad;
-- objetivo del Planner;
-- si el Planner puede usar carrouseles o solo posts;
-- criterio para historias;
-- estructura de draft;
-- estructura de caption;
-- estructura de stories;
-- instrucciones extra por agente.
+Route: `/configuracion`
 
-Importante: esto no expone el prompt completo. Los agentes conservan reglas duras en codigo para no romper contratos JSON ni formatos fijos.
+Designed for non-technical users and open-source demos.
 
-## Agentes
+It allows operators to adjust:
+
+- base brand voice;
+- safety rules;
+- Planner objective;
+- whether the Planner can use carousels or should only create single-page posts;
+- story-generation criteria;
+- draft structure;
+- caption structure;
+- story structure;
+- extra temporary instructions per agent.
+
+This screen does not expose the full raw prompts. Hard backend rules remain in code so users cannot break JSON contracts, persistence rules, or fixed output formats.
+
+## Agent System
 
 ### Planner
 
-Define operaciones sobre el periodo:
+The Planner proposes operations for an editorial period:
 
 - `create_piece`
 - `update_piece`
 - `mark_discarded`
 - `mark_rescheduled`
 
-El backend valida el JSON del Planner antes de persistirlo.
+The backend validates the Planner JSON before anything is persisted.
 
 ### Writer
 
-Genera:
+The Writer generates:
 
 - `draft`
 - `caption`
-- revisiones parciales
+- partial revisions
 
-Reglas duras actuales del draft:
+Current hard draft-format rules:
 
-- `carousel`: primera linea `carrousel`, luego `Slide 1`, contenido, dos saltos, `Slide 2`, etc.
-- `post`: primera linea `una sola pagina`, sin slides.
-- `reel`: frases o beats separados por dos saltos de linea.
-- ese formateo fijo tiene prioridad sobre la configuracion de DB, salvo instruccion explicita.
+- `carousel`: the first line must be `carrousel`, followed by `Slide 1`, content, two line breaks, `Slide 2`, and so on.
+- `post`: the first line must be `una sola pagina`, with no slide labels.
+- `reel`: phrases or beats must be separated by two line breaks.
+- fixed formatting has priority over database editorial settings unless the user's specific request explicitly contradicts it.
 
 ### Story Adapter
 
-Adapta una pieza a historias.
+The Story Adapter turns a content piece into story copy.
 
-La salida se guarda en el campo `historias` de la pieza.
+The output is stored in the piece's `historias` field.
 
-### Orquestador
+### Orchestrator
 
-Modulo deterministico para resolver eventos y disparar Planner. No usa LLM.
+The Orchestrator is deterministic. It resolves internal events and triggers Planner flows. It does not call an LLM directly.
 
-## Modo stub vs OpenAI
+## Stub Mode vs OpenAI Mode
 
-Cada agente puede correr en modo:
+Each agent can run in either mode:
 
-- `stub`: salida deterministica, barata y segura para demos;
-- `openai`: llamada real a OpenAI.
+- `stub`: deterministic, cheap, and safe for public demos;
+- `openai`: real OpenAI generation.
 
-Por defecto, si no configuras provider `openai`, los modulos usan `stub`.
+By default, if no provider is configured as `openai`, modules fall back to `stub`.
 
-Para un portfolio publico, se recomienda:
-
-- `PLANNER_PROVIDER=stub`
-- `WRITER_PROVIDER=stub`
-- `STORY_ADAPTER_PROVIDER=stub`
-
-Para uso real, activa OpenAI solo en un deploy protegido.
-
-## Requisitos
-
-- Node.js 20+
-- npm
-- PostgreSQL
-- una `DATABASE_URL`
-- opcional: `OPENAI_API_KEY`
-
-## Setup rapido
-
-1. Instalar dependencias:
-
-```bash
-npm install
-```
-
-2. Crear `.env` desde el ejemplo:
-
-```bash
-cp .env.example .env
-```
-
-En Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-3. Completar `DATABASE_URL` en `.env`.
-
-Ejemplo local:
-
-```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/aramis_editorial_mvp"
-```
-
-4. Generar Prisma Client:
-
-```bash
-npm run db:generate
-```
-
-5. Aplicar migraciones:
-
-```bash
-npm run db:migrate
-```
-
-Para entornos no interactivos o deploy:
-
-```bash
-npx prisma migrate deploy
-```
-
-6. Seed de lookups base:
-
-```bash
-npm run db:seed:lookups
-```
-
-7. Opcional: seed de datos demo:
-
-```bash
-npm run db:seed:test-data
-```
-
-8. Levantar dev server:
-
-```bash
-npm run dev
-```
-
-Abrir:
-
-```text
-http://localhost:3000
-```
-
-## Variables de entorno
-
-Minimas:
-
-```env
-DATABASE_URL="postgresql://user:password@host:5432/db"
-```
-
-Providers:
+Recommended public portfolio configuration:
 
 ```env
 PLANNER_PROVIDER=stub
@@ -261,10 +189,113 @@ WRITER_PROVIDER=stub
 STORY_ADAPTER_PROVIDER=stub
 ```
 
-OpenAI:
+Recommended protected or real-use configuration:
 
 ```env
-OPENAI_API_KEY=
+PLANNER_PROVIDER=openai
+WRITER_PROVIDER=openai
+STORY_ADAPTER_PROVIDER=openai
+OPENAI_API_KEY=your_api_key
+```
+
+## Requirements
+
+- Node.js 20+
+- npm
+- PostgreSQL
+- a valid `DATABASE_URL`
+- optional: `OPENAI_API_KEY`
+
+## Quick Start
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create a local environment file:
+
+```bash
+cp .env.example .env
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set `DATABASE_URL` in `.env`.
+
+Example:
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/aramis_editorial_mvp"
+```
+
+Generate Prisma Client:
+
+```bash
+npm run db:generate
+```
+
+Apply migrations:
+
+```bash
+npm run db:migrate
+```
+
+For deploy or non-interactive environments:
+
+```bash
+npx prisma migrate deploy
+```
+
+Seed base lookup data:
+
+```bash
+npm run db:seed:lookups
+```
+
+Optionally seed demo data:
+
+```bash
+npm run db:seed:test-data
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+## Environment Variables
+
+Minimum required variable:
+
+```env
+DATABASE_URL="postgresql://user:password@host:5432/db"
+```
+
+Agent providers:
+
+```env
+PLANNER_PROVIDER=stub
+WRITER_PROVIDER=stub
+STORY_ADAPTER_PROVIDER=stub
+```
+
+OpenAI configuration (set models to whatever your org has access to):
+
+```env
+OPENAI_API_KEY=your_api_key
 OPENAI_MODEL_PLANNER=gpt-5.4
 OPENAI_MODEL_WRITER=gpt-5.4
 OPENAI_MODEL_WRITER_DRAFT=gpt-5.4
@@ -273,7 +304,7 @@ OPENAI_MODEL_WRITER_REVISE=gpt-5.4
 OPENAI_MODEL_STORY_ADAPTER=gpt-5.4-mini
 ```
 
-Reasoning effort opcional:
+Optional reasoning effort:
 
 ```env
 OPENAI_REASONING_EFFORT_PLANNER=medium
@@ -281,7 +312,7 @@ OPENAI_REASONING_EFFORT_WRITER=medium
 OPENAI_REASONING_EFFORT_STORY_ADAPTER=medium
 ```
 
-Valores aceptados:
+Accepted values:
 
 ```text
 none, minimal, low, medium, high, xhigh
@@ -289,35 +320,35 @@ none, minimal, low, medium, high, xhigh
 
 ## Scripts
 
-| Comando | Descripcion |
+| Command | Description |
 | --- | --- |
-| `npm run dev` | Levanta Next en desarrollo |
-| `npm run build` | Compila produccion |
-| `npm run start` | Sirve la build |
-| `npm run lint` | Ejecuta ESLint |
-| `npm run db:generate` | Genera Prisma Client |
-| `npm run db:migrate` | Crea/aplica migraciones en dev |
-| `npm run db:studio` | Abre Prisma Studio |
-| `npm run db:seed:lookups` | Carga estados/lookups base |
-| `npm run db:seed:test-data` | Carga datos demo |
+| `npm run dev` | Starts the Next.js development server |
+| `npm run build` | Builds the production app |
+| `npm run start` | Serves the production build |
+| `npm run lint` | Runs ESLint |
+| `npm run db:generate` | Generates Prisma Client |
+| `npm run db:migrate` | Creates/applies development migrations |
+| `npm run db:studio` | Opens Prisma Studio |
+| `npm run db:seed:lookups` | Seeds base lookup/status data |
+| `npm run db:seed:test-data` | Seeds demo data |
 
-## Estructura del proyecto
+## Project Structure
 
 ```text
 src/
   app/
-    api/                         Rutas API internas
-    clientes/                    Paginas de clientes
-    configuracion/               Configuracion editorial
-    page.tsx                     Cabina editorial
+    api/                         Internal API routes
+    clientes/                    Client pages
+    configuracion/               Editorial settings
+    page.tsx                     Editorial cockpit
   components/
-    editorial/                   Componentes de la cabina
-    cliente-ficha.tsx            Ficha individual
-    clientes-hub.tsx             Hub de clientes
+    editorial/                   Cockpit components
+    cliente-ficha.tsx            Individual client profile
+    clientes-hub.tsx             Client hub
     configuracion-editorial-panel.tsx
   lib/
-    openai.ts                    Cliente OpenAI y errores normalizados
-    prisma.ts                    Prisma Client con adapter pg
+    openai.ts                    OpenAI client and normalized errors
+    prisma.ts                    Prisma Client with pg adapter
   server/
     modules/
       cliente/
@@ -337,9 +368,9 @@ prisma/
   schema.prisma
 ```
 
-## Modelo de datos resumido
+## Data Model Summary
 
-Entidades principales:
+Main entities:
 
 - `Rubro`
 - `Cliente`
@@ -351,55 +382,55 @@ Entidades principales:
 - `PiezaContenido`
 - `ConfiguracionEditorial`
 
-La decision de V1 es simple: no hay una tabla separada para el plan del periodo. El plan vigente surge de las `PiezaContenido` asociadas al `PeriodoEditorial`.
+One important V1 decision: there is no separate persisted "period plan" table. The current plan for a period is represented by the `PiezaContenido` records associated with that `PeriodoEditorial`.
 
-## Flujo recomendado de uso
+## Recommended Workflow
 
-1. Crear o editar cliente.
-2. Definir lineamientos editoriales.
-3. Crear plan comercial activo.
-4. Crear periodo editorial.
-5. Generar plan desde la cabina.
-6. Revisar operaciones del Planner.
-7. Editar o re-generar piezas del plan si hace falta.
-8. Guardar plan y generar contenido.
-9. Revisar draft, caption e historias.
-10. Aprobar internamente.
+1. Create or edit a client.
+2. Define editorial guidelines.
+3. Create an active commercial plan.
+4. Create an editorial period.
+5. Generate a plan from the cockpit.
+6. Review the Planner operations.
+7. Edit or regenerate planned pieces if needed.
+8. Apply the plan and generate content.
+9. Review draft, caption, and stories.
+10. Approve internally.
 
-## API interna
+## Internal API
 
-Las rutas devuelven envelopes JSON:
+Routes return JSON envelopes:
 
 ```json
 { "data": {} }
 ```
 
-o:
+or:
 
 ```json
-{ "error": "mensaje" }
+{ "error": "message" }
 ```
 
-Rutas principales:
+Main routes:
 
-| Ruta | Metodo | Uso |
+| Route | Method | Purpose |
 | --- | --- | --- |
-| `/api/clientes` | `GET`, `POST` | Listar y crear clientes |
-| `/api/clientes/[id]` | `GET`, `PUT` | Ver/editar cliente |
-| `/api/rubros` | `GET` | Listar rubros |
-| `/api/planes-comerciales` | `GET`, `POST` | Planes comerciales |
-| `/api/periodos-editoriales` | `GET`, `POST` | Periodos editoriales |
-| `/api/piezas-contenido` | `GET`, `POST` | Piezas |
-| `/api/piezas-contenido/[id]` | `PUT` | Editar pieza |
-| `/api/piezas-contenido/pendientes` | `GET` | Snapshot de revision |
-| `/api/planner/run` | `POST` | Ejecutar Planner |
-| `/api/planner/apply` | `POST` | Aplicar propuesta del Planner |
-| `/api/writer/run` | `POST` | Ejecutar Writer |
-| `/api/story-adapter/run` | `POST` | Ejecutar Story Adapter |
-| `/api/orquestador/run` | `POST` | Ejecutar Orquestador |
-| `/api/configuracion-editorial` | `GET`, `PUT` | Configuracion global |
+| `/api/clientes` | `GET`, `POST` | List and create clients |
+| `/api/clientes/[id]` | `GET`, `PUT` | Read/update one client |
+| `/api/rubros` | `GET` | List industries |
+| `/api/planes-comerciales` | `GET`, `POST` | Commercial plans |
+| `/api/periodos-editoriales` | `GET`, `POST` | Editorial periods |
+| `/api/piezas-contenido` | `GET`, `POST` | Content pieces |
+| `/api/piezas-contenido/[id]` | `PUT` | Update a piece |
+| `/api/piezas-contenido/pendientes` | `GET` | Review snapshot |
+| `/api/planner/run` | `POST` | Run Planner |
+| `/api/planner/apply` | `POST` | Apply Planner proposal |
+| `/api/writer/run` | `POST` | Run Writer |
+| `/api/story-adapter/run` | `POST` | Run Story Adapter |
+| `/api/orquestador/run` | `POST` | Run Orchestrator |
+| `/api/configuracion-editorial` | `GET`, `PUT` | Global editorial settings |
 
-Ejemplo Writer en modo preview:
+Writer preview example:
 
 ```bash
 curl -X POST http://localhost:3000/api/writer/run \
@@ -407,136 +438,140 @@ curl -X POST http://localhost:3000/api/writer/run \
   -d '{"mode":"draft","idPieza":1,"persist":false,"provider":"stub"}'
 ```
 
-Ejemplo Planner preview:
+Planner preview example:
 
 ```bash
 curl -X POST http://localhost:3000/api/planner/run \
   -H "Content-Type: application/json" \
-  -d '{"mode":"replan","idPeriodo":1,"persist":false,"provider":"stub","instructions":"agrega una pieza extra sobre consultas"}'
+  -d '{"mode":"replan","idPeriodo":1,"persist":false,"provider":"stub","instructions":"add one extra piece about consultation questions"}'
 ```
 
-## Configuracion editorial
+## Editorial Configuration
 
-La configuracion vive en una sola fila global de `configuracion_editorial`.
+Editorial configuration lives in a single global `configuracion_editorial` row.
 
-Se crea automaticamente con defaults cuando se consulta por primera vez.
+It is automatically created with defaults when requested for the first time.
 
-Desde `/configuracion` se puede ajustar comportamiento diario sin editar codigo:
+From `/configuracion`, users can adjust daily behavior without editing code:
 
-- voz;
-- seguridad;
-- planificacion;
-- formatos de feed;
-- historias;
-- draft/caption;
-- extras temporales.
+- voice;
+- safety;
+- planning objective;
+- feed formats;
+- story criteria;
+- draft/caption structure;
+- temporary extra instructions.
 
-Las reglas duras del backend siguen teniendo prioridad. Esto evita que un usuario rompa el contrato JSON o el formato de drafts.
+Hard backend rules still take priority. This prevents a non-technical setting from breaking JSON schemas, persistence contracts, or fixed draft formatting.
 
-## Deploy
+## Deployment
 
-### Vercel recomendado para demo
+### Recommended Vercel Demo Setup
 
-1. Crear proyecto en Vercel.
-2. Conectar repo.
-3. Crear DB remota: Neon, Supabase, Vercel Postgres u otra Postgres.
-4. Configurar env vars.
-5. Ejecutar migraciones con:
+1. Create a Vercel project.
+2. Connect the repository.
+3. Create a remote PostgreSQL database, such as Neon, Supabase, Vercel Postgres, or another provider.
+4. Configure environment variables.
+5. Run migrations:
 
 ```bash
 npx prisma migrate deploy
 ```
 
-Para portfolio publico:
+For a public portfolio demo:
 
-- usar DB demo;
-- usar providers `stub`;
-- no subir datos reales;
-- proteger la demo si activas OpenAI.
+- use a demo database;
+- keep providers in `stub` mode;
+- do not upload real client data;
+- protect the deployment if OpenAI is enabled.
 
-Para uso real:
+For real usage:
 
-- separar deploy demo y deploy productivo;
-- usar DB distinta;
-- setear `OPENAI_API_KEY`;
-- agregar auth antes de exponerlo.
+- separate demo and production deployments;
+- use different databases;
+- set `OPENAI_API_KEY`;
+- add authentication before exposing the app.
 
-## Seguridad y datos
+## Security And Data Notes
 
-No commitear:
+Do not commit:
 
-- `.env`
-- dumps de DB reales;
-- screenshots con datos privados;
-- claves OpenAI;
-- datos de clientes reales.
+- `.env`;
+- real database dumps;
+- screenshots with private client data;
+- OpenAI keys;
+- real confidential client data.
 
-Si publicas el repo open source:
+If you publish the repository as open source:
 
-- incluye `.env.example`;
-- usa seeds anonimizados;
-- agrega una licencia;
-- deja claro que no hay auth incluida;
-- configura stubs por defecto en la demo.
+- include `.env.example`;
+- use anonymized seeds;
+- add a license;
+- state clearly that authentication is not included;
+- keep stubs as the safe default for demos.
 
 ## Troubleshooting
 
-### `DATABASE_URL no esta definida`
+### `DATABASE_URL is not defined`
 
-Falta `.env` o la variable no esta cargada.
+The `.env` file is missing or the variable is not loaded.
 
-### Prisma no reconoce una tabla nueva
+### Prisma does not recognize a new table
 
-Regenerar cliente:
+Regenerate Prisma Client:
 
 ```bash
 npm run db:generate
 ```
 
-Si el dev server estaba corriendo, reiniciarlo.
+If the dev server was already running, restart it.
 
-### 500 despues de una migracion
+### 500 after a migration
 
-En desarrollo, Next puede quedar con Prisma Client viejo en memoria. Reiniciar `npm run dev`.
+In development, Next.js may keep an old Prisma Client in memory. Restart `npm run dev`.
 
-### OpenAI devuelve 401, 403 o 429
+### OpenAI returns 401, 403, or 429
 
-Revisar:
+Check:
 
 - `OPENAI_API_KEY`;
-- permisos del proyecto;
-- billing/cuota;
-- usar `provider="stub"` mientras se resuelve.
+- project permissions;
+- billing/quota;
+- whether you should temporarily use `provider="stub"`.
 
-### No aparecen datos iniciales
+### Initial data is missing
 
-Ejecutar:
+Run:
 
 ```bash
 npm run db:seed:lookups
 npm run db:seed:test-data
 ```
 
-## Roadmap sugerido
+## Suggested Roadmap
 
-- Auth simple para demos protegidas.
-- Tests de contratos para Planner/Writer/Story Adapter.
-- Import/export de configuracion editorial.
-- Versionado de prompts/configuracion.
-- Cola de jobs para generaciones largas.
-- Pantalla de historial de corridas.
-- Multi-tenant real.
-- Publicacion/scheduling hacia redes.
+- Simple auth for protected demos.
+- Contract tests for Planner, Writer, and Story Adapter.
+- Editorial settings import/export.
+- Prompt/configuration versioning.
+- Job queue for long generations.
+- Run history screen.
+- True multi-tenancy.
+- Publishing/scheduling integrations for social platforms.
 
-## Notas para contributors
+## Contributor Notes
 
-El backend valida todo lo que viene de agentes antes de persistir. Si agregas un agente nuevo, mantener este patron:
+The backend validates agent output before persistence. If you add a new agent, keep this pattern:
 
-1. tipo de input;
+1. input type;
 2. parser/validator;
-3. provider `stub`;
-4. provider `openai`;
-5. schema JSON estricto;
-6. persistencia separada.
+3. `stub` provider;
+4. `openai` provider;
+5. strict JSON schema;
+6. separate persistence step.
 
-No hacer que un LLM escriba directo en DB. Esa pared es parte importante del diseno del MVP.
+Do not let an LLM write directly to the database. That boundary is a core part of the MVP design.
+
+---
+
+Built by **Miguel Carretero** · [miguel_carretero@outlook.com](mailto:miguel_carretero@outlook.com)
