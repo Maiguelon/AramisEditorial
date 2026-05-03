@@ -1,5 +1,7 @@
 # Aramis Editorial MVP
 
+**Walkthrough:** [Watch the product walkthrough on Loom](https://www.loom.com/share/ae1ff2dab0b84381a2bbbad6dc5a79b0)
+
 An internal editorial cockpit for agencies, content teams, and technical portfolios that want to show a real AI-assisted workflow for planning, writing, and reviewing social content.
 
 Aramis organizes clients, commercial plans, editorial periods, and content pieces. On top of that operational layer, it runs a backend-validated agent system: Planner, Writer, Story Adapter, and a deterministic Orchestrator.
@@ -8,7 +10,7 @@ The app can run fully in `stub` mode for safe public demos with no AI tokens, or
 
 > Note: the README is in English for reviewers, recruiters, and open-source users. The product UI and generated editorial content are intentionally Spanish-first, because the MVP was built around a Spanish-language editorial operation.
 
-**Live demo:** [cabina.aramis.agency](https://cabina.aramis.agency) — runs in deterministic `stub` mode, so anyone can click through the full flow without consuming OpenAI tokens.
+**Live demo:** [aramis-editorial.vercel.app](https://aramis-editorial.vercel.app) - runs in deterministic `stub` mode, so anyone can click through the full flow without consuming OpenAI tokens.
 
 ![Architecture diagram](public/architecture.png)
 
@@ -75,7 +77,7 @@ A few choices that shaped the system more than any line of code:
 
 - **Operations pattern over direct generation.** The Planner does not write content pieces straight into the database. It returns reviewable operations (`create_piece`, `update_piece`, `mark_discarded`, `mark_rescheduled`), each with a `reason`. A human reviews and approves before anything persists. Trade-off: more steps, much better auditability and trust. This is the boundary that turns "AI suggestions" into "editorial decisions".
 - **Strict JSON Schema for every LLM call.** Every agent (Planner, Writer, Story Adapter) returns shape-validated JSON. The backend rejects anything that breaks the contract. This kills entire classes of free-form drift in production.
-- **Deterministic `stub` provider as a first-class citizen.** Every agent has two providers: `stub` (deterministic, free, no LLM call) and `openai`. They share the same contract. The public demo runs entirely in `stub` mode — reviewers see the full UX without spending tokens. CI can run on stubs. Real generation is one env var away.
+- **Deterministic `stub` provider as a first-class citizen.** Every agent has two providers: `stub` (deterministic, free, no LLM call) and `openai`. They share the same contract. The public demo runs entirely in `stub` mode, so reviewers see the full UX without spending tokens. CI can run on stubs. Real generation is one env var away.
 - **Agent separation by responsibility.** Planner decides, Writer drafts, Story Adapter transforms. One LLM call per concern, never a do-everything prompt. Each agent is small enough to reason about in isolation, and failures stay scoped.
 - **Deterministic Orchestrator.** The Orchestrator that resolves events and triggers agent flows does not use an LLM. Routing rules belong in code; LLMs belong inside leaf nodes.
 - **No auth in the MVP, by design.** Demo (`stub`, public) and internal (`openai`, protected) live as separate deployments from the same codebase, controlled by env vars and DB. Adding auth comes when there's a real user model to protect, not before.
@@ -470,12 +472,27 @@ Hard backend rules still take priority. This prevents a non-technical setting fr
 
 1. Create a Vercel project.
 2. Connect the repository.
-3. Create a remote PostgreSQL database, such as Neon, Supabase, Vercel Postgres, or another provider.
+3. Create a remote PostgreSQL database, such as Neon, Supabase, or another managed PostgreSQL provider.
 4. Configure environment variables.
 5. Run migrations:
 
 ```bash
 npx prisma migrate deploy
+```
+
+The production build script generates Prisma Client and builds Next.js. It does not seed data. For a demo database, run seeds once against the remote `DATABASE_URL` after migrations:
+
+```bash
+DATABASE_URL="postgresql://..." npm run db:seed:lookups
+DATABASE_URL="postgresql://..." npm run db:seed:test-data
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:DATABASE_URL="postgresql://..."
+npm run db:seed:lookups
+npm run db:seed:test-data
 ```
 
 For a public portfolio demo:
@@ -574,4 +591,4 @@ Do not let an LLM write directly to the database. That boundary is a core part o
 
 ---
 
-Built by **Miguel Carretero** · [miguel_carretero@outlook.com](mailto:miguel_carretero@outlook.com)
+Built by **Miguel Carretero** - [miguel_carretero@outlook.com](mailto:miguel_carretero@outlook.com)
