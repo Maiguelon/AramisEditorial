@@ -1,10 +1,10 @@
-# Aramis Editorial MVP
+# Editorial Cockpit MVP
 
 **Walkthrough:** [Watch the product walkthrough on Loom](https://www.loom.com/share/ae1ff2dab0b84381a2bbbad6dc5a79b0)
 
 An internal editorial cockpit for agencies, content teams, and technical portfolios that want to show a real AI-assisted workflow for planning, writing, and reviewing social content.
 
-Aramis organizes clients, commercial plans, editorial periods, and content pieces. On top of that operational layer, it runs a backend-validated agent system: Planner, Writer, Story Adapter, and a deterministic Orchestrator.
+The cockpit organizes clients, commercial plans, editorial periods, and content pieces. On top of that operational layer, it runs a backend-validated agent system: Planner, Writer, Story Adapter, and a deterministic Orchestrator.
 
 The app can run fully in `stub` mode for safe public demos with no AI tokens, or with OpenAI providers for real generation.
 
@@ -22,7 +22,7 @@ Small and mid-sized editorial operations usually become messy in three places:
 - turning client context into concrete posts, carousels, reels, and stories;
 - reviewing drafts, captions, and story adaptations without losing strategic context.
 
-Aramis centralizes that workflow:
+The editorial cockpit centralizes that workflow:
 
 - client onboarding and client profile management;
 - editorial guidelines per client;
