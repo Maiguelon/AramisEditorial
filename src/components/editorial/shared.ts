@@ -62,19 +62,20 @@ export type TaskFormState = {
 
 export function formatDate(value: string | null) {
   if (!value) {
-    return "sin fecha";
+    return "No date";
   }
 
-  return new Intl.DateTimeFormat("es-AR", {
+  return new Intl.DateTimeFormat("en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(value));
 }
 
 export function truncate(value: string | null | undefined, max = 120) {
   if (!value) {
-    return "Sin detalle cargado.";
+    return "No details provided.";
   }
 
   if (value.length <= max) {
@@ -104,7 +105,7 @@ export function buildTaskForm(task: PendingPiezaTaskItem | null): TaskFormState 
 }
 
 export function summarizeRevision(period: PendingReviewPeriodItem) {
-  return `${period.piezasRevisadas}/${period.totalPiezas} revisadas`;
+  return `${period.piezasRevisadas}/${period.totalPiezas} reviewed`;
 }
 
 export function getTaskDisplayLabel(task: PendingPiezaTaskItem, index: number) {
@@ -115,12 +116,12 @@ export function getTaskDisplayLabel(task: PendingPiezaTaskItem, index: number) {
 export function describePlannerOperation(operation: PlannerOperation) {
   switch (operation.action) {
     case "create_piece":
-      return `Crear ${operation.tipoPieza}: ${operation.tituloTrabajo}`;
+      return `Create ${operation.tipoPieza}: ${operation.tituloTrabajo}`;
     case "update_piece":
-      return `Ajustar pieza #${operation.pieceId}${operation.tituloTrabajo ? `: ${operation.tituloTrabajo}` : ""}`;
+      return `Update piece #${operation.pieceId}${operation.tituloTrabajo ? `: ${operation.tituloTrabajo}` : ""}`;
     case "mark_discarded":
-      return `Descartar pieza #${operation.pieceId}`;
+      return `Discard piece #${operation.pieceId}`;
     case "mark_rescheduled":
-      return `Reprogramar pieza #${operation.pieceId}`;
+      return `Reschedule piece #${operation.pieceId}`;
   }
 }

@@ -21,7 +21,7 @@ function readOpenAIApiKey() {
   const apiKey = process.env.OPENAI_API_KEY;
 
   if (!apiKey || apiKey.trim().length === 0) {
-    throw new OpenAIConfigurationError("OPENAI_API_KEY no esta definida.");
+    throw new OpenAIConfigurationError("OPENAI_API_KEY is not defined.");
   }
 
   return apiKey;
@@ -54,24 +54,24 @@ export function normalizeOpenAIError(
   const rawMessage = openAIError?.message?.trim();
 
   if (status === 429 || code === "insufficient_quota") {
-    return `${roleLabel}: OpenAI no pudo responder por cuota o limite de billing (429 / insufficient_quota). Usa provider='stub' mientras se destraba la cuenta.`;
+    return `${roleLabel}: OpenAI no pudo responder por cuota or limite de billing (429 / insufficient_quota). Usa provider='stub' mientras se destraba la cuenta.`;
   }
 
   if (status === 401) {
-    return `${roleLabel}: OpenAI rechazo la autenticacion. Revisar OPENAI_API_KEY.`;
+    return `${roleLabel}: OpenAI authentication failed. Check OPENAI_API_KEY.`;
   }
 
   if (status === 403) {
-    return `${roleLabel}: OpenAI rechazo el acceso del proyecto o la organizacion. Revisar permisos y billing.`;
+    return `${roleLabel}: OpenAI rechazo el acceso del proyecto or la organizacion. Revisar permisos y billing.`;
   }
 
   if (status === 400 && rawMessage) {
-    return `${roleLabel}: OpenAI rechazo la solicitud. ${rawMessage}`;
+    return `${roleLabel}: OpenAI rejected the request. ${rawMessage}`;
   }
 
   if (rawMessage) {
     return `${roleLabel}: ${rawMessage}`;
   }
 
-  return `${roleLabel}: fallo la llamada al proveedor OpenAI.`;
+  return `${roleLabel}: The OpenAI provider request failed.`;
 }

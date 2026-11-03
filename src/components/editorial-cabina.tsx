@@ -21,11 +21,10 @@ export function EditorialCabina(props: EditorialCabinaProps) {
         <div className="cabina-heading">
           <div>
             <p className="eyebrow">Aramis</p>
-            <h1>Cabina editorial</h1>
+            <h1>Editorial Cockpit</h1>
           </div>
           <p>
-            Revision interna por periodos, enfocada en aprobar piezas y ordenar
-            ajustes del plan sin consola tecnica en el medio.
+            Review content by period, approve pieces and refine the editorial plan in one workspace.
           </p>
         </div>
       </section>

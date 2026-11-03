@@ -40,7 +40,7 @@ export class ConfiguracionEditorialValidationError extends Error {
 function readRecord(value: unknown) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
     throw new ConfiguracionEditorialValidationError(
-      "El body debe ser un objeto JSON.",
+      "The request body must be a JSON object.",
     );
   }
 
@@ -53,7 +53,7 @@ function readRequiredText(
 ) {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new ConfiguracionEditorialValidationError(
-      `El campo '${fieldName}' es obligatorio.`,
+      `The field '${fieldName}' is required.`,
     );
   }
 
@@ -70,7 +70,7 @@ function readOptionalText(
 
   if (typeof value !== "string") {
     throw new ConfiguracionEditorialValidationError(
-      `El campo '${fieldName}' debe ser texto.`,
+      `The field '${fieldName}' must be text.`,
     );
   }
 

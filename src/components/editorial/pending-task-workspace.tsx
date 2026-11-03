@@ -99,7 +99,7 @@ function RegenerationBox({
           disabled={busyField === field}
           onClick={onCancel}
         >
-          Cancelar
+          Cancel
         </button>
         <button
           className="mini-action mini-action-primary"
@@ -107,7 +107,7 @@ function RegenerationBox({
           disabled={busyField === field}
           onClick={() => onApply(field)}
         >
-          {busyField === field ? "Generando..." : "Aplicar"}
+          {busyField === field ? "Generating..." : "Apply"}
         </button>
       </div>
     </div>
@@ -119,7 +119,7 @@ function formatPieceType(tipoPieza: string) {
 
   return normalized.length > 0
     ? `${normalized.charAt(0).toUpperCase()}${normalized.slice(1)}`
-    : "Pieza";
+    : "Content piece";
 }
 
 function buildPieceLabels(
@@ -179,7 +179,7 @@ function PlannerOperationEditor({
       {canEditPlanFields ? (
         <div className="planner-operation-editor-grid">
           <label className="field-block">
-            <span className="field-label">Formato</span>
+            <span className="field-label">Format</span>
             <select
               className="field"
               value={operation.tipoPieza ?? ""}
@@ -188,16 +188,16 @@ function PlannerOperationEditor({
               }
             >
               {operation.action === "update_piece" ? (
-                <option value="">Sin cambio</option>
+                <option value="">No change</option>
               ) : null}
-              <option value="post">Una sola pagina</option>
-              <option value="carousel">Carrousel</option>
+              <option value="post">Single-image post</option>
+              <option value="carousel">Carousel</option>
               <option value="reel">Reel</option>
-              <option value="story">Historia</option>
+              <option value="story">Story</option>
             </select>
           </label>
           <label className="field-block">
-            <span className="field-label">Titulo</span>
+            <span className="field-label">Title</span>
             <input
               className="field"
               type="text"
@@ -211,13 +211,13 @@ function PlannerOperationEditor({
               }
               placeholder={
                 operation.action === "update_piece"
-                  ? "Sin cambio de titulo"
-                  : "Titulo de trabajo"
+                  ? "Keep current title"
+                  : "Working title"
               }
             />
           </label>
           <label className="field-block planner-operation-editor-full">
-            <span className="field-label">Idea / indicaciones</span>
+            <span className="field-label">Idea / instructions</span>
             <textarea
               className="field field-textarea field-textarea-compact"
               value={operation.briefIndicaciones ?? ""}
@@ -228,7 +228,7 @@ function PlannerOperationEditor({
                   event.target.value,
                 )
               }
-              placeholder="Brief para writer"
+              placeholder="Brief for Writer"
             />
           </label>
         </div>
@@ -237,7 +237,7 @@ function PlannerOperationEditor({
       {canEditSchedule ? (
         <div className="planner-operation-editor-grid planner-operation-editor-schedule">
           <label className="field-block">
-            <span className="field-label">Orden</span>
+            <span className="field-label">Order</span>
             <input
               className="field"
               type="number"
@@ -250,11 +250,11 @@ function PlannerOperationEditor({
                   event.target.value,
                 )
               }
-              placeholder="Sin cambio"
+              placeholder="No change"
             />
           </label>
           <label className="field-block">
-            <span className="field-label">Fecha planificada</span>
+            <span className="field-label">Scheduled date</span>
             <input
               className="field"
               type="date"
@@ -272,27 +272,27 @@ function PlannerOperationEditor({
       ) : null}
 
       <label className="field-block">
-        <span className="field-label">Motivo interno</span>
+        <span className="field-label">Internal rationale</span>
         <textarea
           className="field field-textarea field-textarea-compact"
           value={operation.reason}
           onChange={(event) =>
             onFieldChange(operation.index, "reason", event.target.value)
           }
-          placeholder="Por que se propone esta operacion"
+          placeholder="Why this change is proposed"
         />
       </label>
 
       {operation.canRegenerate ? (
         <div className="planner-operation-regenerate">
           <label className="field-block">
-            <span className="field-label">Input especifico para re-generar</span>
+            <span className="field-label">Instructions for regeneration</span>
             <textarea
               className="field field-textarea field-textarea-compact"
               value={operationPrompt}
               disabled={isBusy}
               onChange={(event) => onPromptChange(event.target.value)}
-              placeholder="Ej: que sea mas comercial, con foco en objeciones y sin sonar medico."
+              placeholder="e.g. Make it more sales-focused, address objections and avoid clinical language."
             />
           </label>
           <div className="planner-operation-regenerate-actions">
@@ -302,7 +302,7 @@ function PlannerOperationEditor({
               disabled={!operationPrompt.trim() || isBusy}
               onClick={() => onRegenerate(operation.index)}
             >
-              {isBusy ? "Re-generando..." : "Re-generar esta pieza"}
+              {isBusy ? "Regenerating..." : "Regenerate this piece"}
             </button>
           </div>
         </div>
@@ -364,8 +364,8 @@ export function PendingTaskWorkspace({
       <div className="workspace-period-shell">
         <div className="workspace-period-header">
           <div>
-            <p className="eyebrow">Periodo abierto</p>
-            <h2>{selectedPeriodoLabel ?? "Selecciona un periodo para trabajar"}</h2>
+            <p className="eyebrow">Open period</p>
+            <h2>{selectedPeriodoLabel ?? "Select a period to get started"}</h2>
           </div>
           <button
             className="mini-action workspace-period-action"
@@ -375,18 +375,18 @@ export function PendingTaskWorkspace({
           >
             {rebuildComposerOpen
               ? isCreatingPeriodoPlan
-                ? "Cerrar creacion"
-                : "Cerrar recreacion"
+                ? "Close plan creation"
+                : "Close replanning"
               : isCreatingPeriodoPlan
-                ? "Crear plan"
-                : "Recrear periodo"}
+                ? "Create plan"
+                : "Replan period"}
           </button>
         </div>
 
         <div className="workspace-piece-strip">
           {periodPieces.map((pieza) => {
             const isSelected = selectedTask?.idPieza === pieza.idPieza;
-            const pieceLabel = periodPieceLabels.get(pieza.idPieza) ?? "Pieza";
+            const pieceLabel = periodPieceLabels.get(pieza.idPieza) ?? "Content piece";
 
             return (
               <button
@@ -405,8 +405,8 @@ export function PendingTaskWorkspace({
 
           {periodPieces.length === 0 ? (
             <div className="empty-state compact-empty workspace-piece-empty">
-              <strong>Este periodo todavia no tiene piezas visibles.</strong>
-              <p>Cuando se carguen tareas del bloque, apareceran aqui arriba.</p>
+              <strong>This period has no visible content yet.</strong>
+              <p>Content for this period will appear here.</p>
             </div>
           ) : null}
         </div>
@@ -415,19 +415,19 @@ export function PendingTaskWorkspace({
           <div className="workspace-rebuild-box">
             <div className="workspace-rebuild-copy">
               <strong>
-                {isCreatingPeriodoPlan ? "Crear plan" : "Recrear periodo"}
+                {isCreatingPeriodoPlan ? "Create plan" : "Replan period"}
               </strong>
               <p>
                 {isCreatingPeriodoPlan
-                  ? "Esto lanza el planner e hidrata contenidos para el bloque. Revisa el pedido antes de continuar."
-                  : "Esto relanza el planner y vuelve a hidratar contenidos del bloque. Revisa el pedido antes de continuar."}
+                  ? "Planner will propose a plan for this period. Review your instructions, then generate the plan."
+                  : "Planner will propose changes to this period. Review your instructions, then generate the proposal."}
               </p>
             </div>
             <textarea
               className="field field-textarea"
               value={rebuildPrompt}
               onChange={(event) => onRebuildPromptChange(event.target.value)}
-              placeholder="Ej: cambia esta pieza por un reel de avance de obra y rehace el bloque con foco en prueba social."
+              placeholder="e.g. Replace this piece with a construction progress reel and rework the period around social proof."
             />
             <div className="workspace-rebuild-actions">
               <button
@@ -439,7 +439,7 @@ export function PendingTaskWorkspace({
                 }
                 onClick={onToggleRebuildComposer}
               >
-                Cancelar
+                Cancel
               </button>
               {rebuildProposalSummary == null ? (
                 <button
@@ -451,8 +451,8 @@ export function PendingTaskWorkspace({
                   onClick={onPreviewRebuild}
                 >
                   {actionBusy === "rebuild-preview"
-                    ? "Generando plan..."
-                    : "Generar plan"}
+                    ? "Generating plan..."
+                    : "Generate plan"}
                 </button>
               ) : (
                 <button
@@ -465,8 +465,8 @@ export function PendingTaskWorkspace({
                   onClick={onApplyRebuild}
                 >
                   {actionBusy === "rebuild-apply"
-                    ? "Guardando..."
-                    : "Guardar plan y generar contenido"}
+                    ? "Saving..."
+                    : "Save plan and generate content"}
                 </button>
               )}
             </div>
@@ -501,7 +501,7 @@ export function PendingTaskWorkspace({
                                   )
                                 }
                               />
-                              <span>Historias</span>
+                              <span>Stories</span>
                             </label>
                           ) : null}
                           {operation.canEdit ? (
@@ -512,7 +512,7 @@ export function PendingTaskWorkspace({
                                 onToggleRebuildOperationEditor(operation.index)
                               }
                             >
-                              {isEditing ? "Cerrar" : "Editar"}
+                              {isEditing ? "Close" : "Edit"}
                             </button>
                           ) : null}
                         </div>
@@ -540,8 +540,8 @@ export function PendingTaskWorkspace({
 
       <div className="pending-workspace-head">
         <div className="pending-workspace-head-copy">
-          <p className="eyebrow">Revision interna</p>
-          <h2>Tarea en curso</h2>
+          <p className="eyebrow">Internal review</p>
+          <h2>Current task</h2>
         </div>
         {selectedTask ? (
           <div className="pending-workspace-head-controls">
@@ -556,7 +556,7 @@ export function PendingTaskWorkspace({
                     : undefined
                 }
               >
-                Anterior
+                Previous
               </button>
               <select
                 className="field pending-piece-select"
@@ -567,7 +567,7 @@ export function PendingTaskWorkspace({
                   <option key={task.idPieza} value={task.idPieza}>
                     {periodPieceLabels.get(task.idPieza) ??
                       selectedTaskLabels.get(task.idPieza) ??
-                      "Pieza"}
+                      "Content piece"}
                     : {truncate(task.tituloTrabajo, 54)}
                   </option>
                 ))}
@@ -582,12 +582,11 @@ export function PendingTaskWorkspace({
                     : undefined
                 }
               >
-                Siguiente
+                Next
               </button>
             </div>
             <span className="piece-count-badge">
-              {selectedTaskIndexInPeriod + 1} / {selectedPeriodTasks.length} por
-              revisar
+              {selectedTaskIndexInPeriod + 1} / {selectedPeriodTasks.length}  awaiting review
             </span>
           </div>
         ) : null}
@@ -597,7 +596,7 @@ export function PendingTaskWorkspace({
         <div className="pending-editor-grid">
           <div className="pending-editor-top-row">
             <label className="field-block">
-              <span className="field-label">Titulo</span>
+              <span className="field-label">Title</span>
               <input
                 className="field"
                 type="text"
@@ -605,12 +604,12 @@ export function PendingTaskWorkspace({
                 onChange={(event) =>
                   onTaskFieldChange("tituloTrabajo", event.target.value)
                 }
-                placeholder="Titulo de trabajo"
+                placeholder="Working title"
               />
             </label>
             <label className="field-block">
               <span className="field-label">
-                Idea / Intencion / Indicacion
+                Idea / intent / instructions
               </span>
               <textarea
                 className="field field-textarea field-textarea-compact field-textarea-idea"
@@ -618,7 +617,7 @@ export function PendingTaskWorkspace({
                 onChange={(event) =>
                   onTaskFieldChange("briefIndicaciones", event.target.value)
                 }
-                placeholder="Brief / indicaciones"
+                placeholder="Brief / instructions"
               />
             </label>
           </div>
@@ -632,7 +631,7 @@ export function PendingTaskWorkspace({
                   type="button"
                   onClick={() => onToggleRegenerationField("draft")}
                 >
-                  Re-generar
+                  Regenerate
                 </button>
               </div>
               <textarea
@@ -644,7 +643,7 @@ export function PendingTaskWorkspace({
               {regenFieldOpen === "draft" ? (
                 <RegenerationBox
                   field="draft"
-                  placeholder="Instrucciones para Writer"
+                  placeholder="Instructions for Writer"
                   prompt={regenPrompt}
                   busyField={regenBusyField}
                   onPromptChange={onRegenPromptChange}
@@ -655,13 +654,13 @@ export function PendingTaskWorkspace({
             </div>
             <div className="field-block">
               <div className="field-label-row">
-                <span className="field-label">Historias</span>
+                <span className="field-label">Stories</span>
                 <button
                   className="mini-action"
                   type="button"
                   onClick={() => onToggleRegenerationField("historias")}
                 >
-                  Re-generar
+                  Regenerate
                 </button>
               </div>
               <textarea
@@ -670,12 +669,12 @@ export function PendingTaskWorkspace({
                 onChange={(event) =>
                   onTaskFieldChange("historias", event.target.value)
                 }
-                placeholder="Historias"
+                placeholder="Stories"
               />
               {regenFieldOpen === "historias" ? (
                 <RegenerationBox
                   field="historias"
-                  placeholder="Instrucciones para stories"
+                  placeholder="Instructions for stories"
                   prompt={regenPrompt}
                   busyField={regenBusyField}
                   onPromptChange={onRegenPromptChange}
@@ -695,7 +694,7 @@ export function PendingTaskWorkspace({
                   type="button"
                   onClick={() => onToggleRegenerationField("caption")}
                 >
-                  Re-generar
+                  Regenerate
                 </button>
               </div>
               <textarea
@@ -707,7 +706,7 @@ export function PendingTaskWorkspace({
               {regenFieldOpen === "caption" ? (
                 <RegenerationBox
                   field="caption"
-                  placeholder="Instrucciones para caption"
+                  placeholder="Instructions for caption"
                   prompt={regenPrompt}
                   busyField={regenBusyField}
                   onPromptChange={onRegenPromptChange}
@@ -717,14 +716,14 @@ export function PendingTaskWorkspace({
               ) : null}
             </div>
             <label className="field-block">
-              <span className="field-label">Notas</span>
+              <span className="field-label">Notes</span>
               <textarea
                 className="field field-textarea field-textarea-compact field-textarea-notes"
                 value={taskForm.notasInternas}
                 onChange={(event) =>
                   onTaskFieldChange("notasInternas", event.target.value)
                 }
-                placeholder="Notas internas"
+                placeholder="Internal notes"
               />
             </label>
           </div>
@@ -733,10 +732,9 @@ export function PendingTaskWorkspace({
             {recreatePieceOpen ? (
               <div className="pending-editor-recreate-box">
                 <div className="workspace-rebuild-copy">
-                  <strong>Recrear pieza</strong>
+                  <strong>Recreate piece</strong>
                   <p>
-                    Relanza draft, caption e historias para esta pieza con un
-                    pedido nuevo.
+                    Generate a new draft, caption and stories for this piece using new instructions.
                   </p>
                 </div>
                 <textarea
@@ -745,7 +743,7 @@ export function PendingTaskWorkspace({
                   onChange={(event) =>
                     onRecreatePiecePromptChange(event.target.value)
                   }
-                  placeholder="Ej: conviertela en un reel testimonial con tono mas directo y cierre comercial."
+                  placeholder="e.g. Turn it into a testimonial reel with a more direct tone and a sales-focused closing."
                 />
                 <div className="pending-editor-recreate-actions">
                   <button
@@ -754,7 +752,7 @@ export function PendingTaskWorkspace({
                     disabled={actionBusy === "piece-recreate"}
                     onClick={onCloseRecreatePieceComposer}
                   >
-                    Cancelar
+                    Cancel
                   </button>
                   <button
                     className="mini-action mini-action-primary"
@@ -766,8 +764,8 @@ export function PendingTaskWorkspace({
                     onClick={onRecreatePiece}
                   >
                     {actionBusy === "piece-recreate"
-                      ? "Recreando..."
-                      : "Aplicar instrucciones"}
+                      ? "Recreating..."
+                      : "Apply instructions"}
                   </button>
                 </div>
               </div>
@@ -784,7 +782,7 @@ export function PendingTaskWorkspace({
                 }
                 onClick={onToggleRecreatePieceComposer}
               >
-                {recreatePieceOpen ? "Cerrar recreacion" : "Recrear pieza"}
+                {recreatePieceOpen ? "Close replanning" : "Recreate piece"}
               </button>
               <button
                 className="action-button"
@@ -796,7 +794,7 @@ export function PendingTaskWorkspace({
                 }
                 onClick={() => onSaveTask("lista_interna")}
               >
-                {actionBusy === "task-approve" ? "Aprobando..." : "Aprobar"}
+                {actionBusy === "task-approve" ? "Approving..." : "Approve"}
               </button>
               <button
                 className="action-button secondary-action"
@@ -808,15 +806,15 @@ export function PendingTaskWorkspace({
                 }
                 onClick={() => onSaveTask()}
               >
-                {actionBusy === "task-save" ? "Guardando..." : "Guardar iteracion"}
+                {actionBusy === "task-save" ? "Saving..." : "Save iteration"}
               </button>
             </div>
           </div>
         </div>
       ) : (
         <div className="empty-state">
-          <strong>No hay tarea seleccionada.</strong>
-          <p>Cuando haya piezas pendientes de revision, apareceran aqui.</p>
+          <strong>No task selected.</strong>
+          <p>Content awaiting review will appear here.</p>
         </div>
       )}
     </section>

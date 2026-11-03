@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     console.error("Error listing inputs manuales", error);
 
     return NextResponse.json(
-      { error: "No se pudieron listar los inputs manuales." },
+      { error: "Could not load manual inputs." },
       { status: 500 },
     );
   }
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     console.error("Error creating input manual", error);
 
     return NextResponse.json(
-      { error: "No se pudo crear el input manual." },
+      { error: "Could not create the manual input." },
       { status: 500 },
     );
   }

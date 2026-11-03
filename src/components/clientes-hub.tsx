@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { AppTabs } from "@/components/app-tabs";
+import { formatIndustryLabel } from "@/lib/ui-labels";
 import type { ClienteListItem } from "@/server/modules/cliente";
 import type { PlanComercialListItem } from "@/server/modules/plan-comercial";
 import type { RubroListItem } from "@/server/modules/rubro";
@@ -23,12 +24,12 @@ type ActionOutcome = {
 const NEW_RUBRO_VALUE = "__new_rubro__";
 
 function formatRubroLabel(value: string) {
-  return value.replace(/_/g, " ");
+  return formatIndustryLabel(value);
 }
 
 function truncate(value: string | null | undefined, max = 130) {
   if (!value) {
-    return "Sin detalle cargado.";
+    return "No details provided.";
   }
 
   if (value.length <= max) {
@@ -135,7 +136,7 @@ export function ClientesHub({
         return countDiff;
       }
 
-      return first.rubro.localeCompare(second.rubro, "es");
+      return first.rubro.localeCompare(second.rubro, "en");
     });
   }, [filteredClientes]);
   const shouldGroupByRubro = clientRubroFilter === "todos";
@@ -148,7 +149,7 @@ export function ClientesHub({
     const payload = (await response.json()) as { data?: T; error?: string };
 
     if (!response.ok) {
-      throw new Error(payload.error ?? "La solicitud devolvio un error.");
+      throw new Error(payload.error ?? "The request failed.");
     }
 
     return payload.data as T;
@@ -219,15 +220,15 @@ export function ClientesHub({
       setClienteRubroMode(refreshed.rubros.length > 0 ? "existing" : "new");
       setShowCreateForm(false);
       setActionOutcome({
-        title: "Cliente creado",
-        detail: summarizePayload(result),
+        title: "Client created",
+        detail: `${result.nombre} was added to your client directory.`,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Alta de cliente fallo",
+        title: "Could not create client",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -241,26 +242,26 @@ export function ClientesHub({
         <AppTabs />
         <div className="cabina-heading clients-heading">
           <div>
-            <p className="eyebrow">Base comercial</p>
-            <h1>Clientes</h1>
+            <p className="eyebrow">Client directory</p>
+            <h1>Clients</h1>
           </div>
           <div className="clients-heading-actions">
-            <div className="clients-stat-strip" aria-label="Resumen de clientes">
+            <div className="clients-stat-strip" aria-label="Client overview">
               <article className="clients-stat-card">
                 <strong>{clientes.length}</strong>
                 <span>total</span>
               </article>
               <article className="clients-stat-card">
                 <strong>{activeClientes}</strong>
-                <span>activos</span>
+                <span>active</span>
               </article>
               <article className="clients-stat-card">
                 <strong>{inactiveClientes}</strong>
-                <span>inactivos</span>
+                <span>inactive</span>
               </article>
               <article className="clients-stat-card">
                 <strong>{activePlanes}</strong>
-                <span>planes</span>
+                <span>plans</span>
               </article>
             </div>
             <button
@@ -268,7 +269,7 @@ export function ClientesHub({
               type="button"
               onClick={() => setShowCreateForm((current) => !current)}
             >
-              {showCreateForm ? "Cerrar alta" : "Nuevo cliente"}
+              {showCreateForm ? "Close form" : "New client"}
             </button>
           </div>
         </div>
@@ -278,8 +279,8 @@ export function ClientesHub({
         <section className="panel">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Alta</p>
-              <h2>Nuevo cliente</h2>
+              <p className="eyebrow">Add client</p>
+              <h2>New client</h2>
             </div>
           </div>
           <form
@@ -287,11 +288,11 @@ export function ClientesHub({
             onSubmit={handleCreateCliente}
           >
             <label className="client-field">
-              <span className="client-field-label">Nombre del cliente</span>
+              <span className="client-field-label">Client name</span>
               <input
                 className="field"
                 type="text"
-                placeholder="Ej. Clínica Norte"
+                placeholder="e.g. North Clinic"
                 value={clienteForm.nombre}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -302,7 +303,7 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">Rubro</span>
+              <span className="client-field-label">Industry</span>
               <select
                 className="field"
                 value={
@@ -321,26 +322,26 @@ export function ClientesHub({
                 }}
               >
                 {rubros.length > 0 ? (
-                  <option value="">Seleccionar rubro</option>
+                  <option value="">Select industry</option>
                 ) : null}
                 {rubros.length === 0 ? (
-                  <option value="">No hay rubros cargados</option>
+                  <option value="">No industries yet</option>
                 ) : null}
                 {rubros.map((rubro) => (
                   <option key={rubro.idRubro} value={rubro.rubro}>
                     {formatRubroLabel(rubro.rubro)} ({rubro.clientesCount})
                   </option>
                 ))}
-                <option value={NEW_RUBRO_VALUE}>Crear nuevo rubro</option>
+                <option value={NEW_RUBRO_VALUE}>Create industry</option>
               </select>
             </label>
             {clienteRubroMode === "new" ? (
               <label className="client-field">
-                <span className="client-field-label">Nuevo rubro</span>
+                <span className="client-field-label">New industry</span>
                 <input
                   className="field"
                   type="text"
-                  placeholder="Ej. Medicina estetica"
+                  placeholder="e.g. Aesthetic medicine"
                   value={clienteForm.rubro}
                   onChange={(event) =>
                     setClienteForm((current) => ({
@@ -352,10 +353,10 @@ export function ClientesHub({
               </label>
             ) : null}
             <label className="client-field">
-              <span className="client-field-label">Notas generales</span>
+              <span className="client-field-label">General notes</span>
               <textarea
                 className="field field-textarea"
-                placeholder="Contexto operativo, acuerdos y datos utiles"
+                placeholder="Operational context, agreements and useful details"
                 value={clienteForm.notasGenerales}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -366,10 +367,10 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">Notas estrategicas</span>
+              <span className="client-field-label">Strategy notes</span>
               <textarea
                 className="field field-textarea"
-                placeholder="Objetivos, enfoque comercial, diferenciales"
+                placeholder="Goals, business focus, differentiators"
                 value={clienteForm.notasEstrategicas}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -380,10 +381,10 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">Audiencia</span>
+              <span className="client-field-label">Audience</span>
               <textarea
                 className="field field-textarea"
-                placeholder="A quien le hablamos"
+                placeholder="Who we are speaking to"
                 value={clienteForm.audiencia}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -394,10 +395,10 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">Temas / territorios</span>
+              <span className="client-field-label">Topics / content pillars</span>
               <textarea
                 className="field field-textarea"
-                placeholder="Ejes editoriales frecuentes"
+                placeholder="Recurring editorial themes"
                 value={clienteForm.temas}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -408,11 +409,11 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">Tono</span>
+              <span className="client-field-label">Tone</span>
               <input
                 className="field"
                 type="text"
-                placeholder="Ej. cercano, profesional, claro"
+                placeholder="e.g. approachable, professional, clear"
                 value={clienteForm.tono}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -423,11 +424,11 @@ export function ClientesHub({
               />
             </label>
             <label className="client-field">
-              <span className="client-field-label">A evitar</span>
+              <span className="client-field-label">Avoid</span>
               <input
                 className="field"
                 type="text"
-                placeholder="Palabras, temas o enfoques que conviene no usar"
+                placeholder="Words, topics or approaches to avoid"
                 value={clienteForm.aEvitar}
                 onChange={(event) =>
                   setClienteForm((current) => ({
@@ -448,7 +449,7 @@ export function ClientesHub({
                   }))
                 }
               />
-              <span>cliente activo</span>
+              <span>Active client</span>
             </label>
             <button
               className="action-button"
@@ -459,7 +460,7 @@ export function ClientesHub({
                 !clienteForm.rubro.trim()
               }
             >
-              {actionBusy === "cliente" ? "Guardando cliente..." : "Crear cliente"}
+              {actionBusy === "cliente" ? "Saving client..." : "Create client"}
             </button>
           </form>
         </section>
@@ -468,14 +469,14 @@ export function ClientesHub({
       <section className="panel">
         <div className="panel-head">
           <div>
-            <p className="eyebrow">Listado</p>
-            <h2>Clientes</h2>
+            <p className="eyebrow">Directory</p>
+            <h2>Clients</h2>
           </div>
-          <div className="clients-list-tools" aria-label="Filtros de clientes">
+          <div className="clients-list-tools" aria-label="Client filters">
             <input
               className="period-filter-field"
               type="search"
-              placeholder="Buscar cliente o rubro"
+              placeholder="Search clients or industries"
               value={clientQuery}
               onChange={(event) => setClientQuery(event.target.value)}
             />
@@ -484,7 +485,7 @@ export function ClientesHub({
               value={clientRubroFilter}
               onChange={(event) => setClientRubroFilter(event.target.value)}
             >
-              <option value="todos">Todos los rubros</option>
+              <option value="todos">All industries</option>
               {rubros.map((rubro) => (
                 <option key={rubro.idRubro} value={String(rubro.idRubro)}>
                   {formatRubroLabel(rubro.rubro)}
@@ -500,9 +501,9 @@ export function ClientesHub({
                 )
               }
             >
-              <option value="activos">Activos</option>
-              <option value="todos">Todos</option>
-              <option value="inactivos">Inactivos</option>
+              <option value="activos">Active</option>
+              <option value="todos">All</option>
+              <option value="inactivos">Inactive</option>
             </select>
           </div>
         </div>
@@ -520,7 +521,7 @@ export function ClientesHub({
                   <h3>{formatRubroLabel(group.rubro)}</h3>
                   <span>
                     {group.clientes.length}{" "}
-                    {group.clientes.length === 1 ? "cliente" : "clientes"}
+                    {group.clientes.length === 1 ? "client" : "clients"}
                   </span>
                 </div>
               ) : null}
@@ -551,7 +552,7 @@ export function ClientesHub({
                               cliente.activo ? "client-status-active" : ""
                             }`}
                           >
-                            {cliente.activo ? "activo" : "inactivo"}
+                            {cliente.activo ? "Active" : "Inactive"}
                           </span>
                         </div>
                         <p>
@@ -574,7 +575,7 @@ export function ClientesHub({
                         <strong>
                           {plan
                             ? `${plan.cantidadPosts} posts / ${plan.cantidadReels} reels`
-                            : "Sin plan"}
+                            : "No plan"}
                         </strong>
                       </div>
                     </Link>
@@ -586,14 +587,14 @@ export function ClientesHub({
 
           {clientes.length === 0 ? (
             <div className="empty-state">
-              <strong>Todavia no hay clientes cargados.</strong>
-              <p>Abre el alta para empezar a poblar la base comercial.</p>
+              <strong>No clients yet.</strong>
+              <p>Use the new client form to build your client directory.</p>
             </div>
           ) : null}
           {clientes.length > 0 && filteredClientes.length === 0 ? (
             <div className="empty-state">
-              <strong>No hay clientes para ese filtro.</strong>
-              <p>Prueba con otro nombre, rubro o estado.</p>
+              <strong>No clients match this filter.</strong>
+              <p>Try a different name, industry or status.</p>
             </div>
           ) : null}
         </div>
@@ -602,7 +603,7 @@ export function ClientesHub({
       {actionOutcome ? (
         <aside className={`console-console tone-${actionOutcome.tone}`}>
           <div className="console-head">
-            <p className="eyebrow">Ultima accion</p>
+            <p className="eyebrow">Latest action</p>
             <strong>{actionOutcome.title}</strong>
           </div>
           <pre>{actionOutcome.detail}</pre>

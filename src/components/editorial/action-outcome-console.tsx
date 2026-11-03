@@ -14,7 +14,7 @@ export function ActionOutcomeConsole({
   return (
     <aside className={`console-console tone-${outcome.tone}`}>
       <div className="console-head">
-        <p className="eyebrow">Ultima accion</p>
+        <p className="eyebrow">Latest action</p>
         <strong>{outcome.title}</strong>
       </div>
       <pre>{outcome.detail}</pre>

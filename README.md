@@ -8,7 +8,7 @@ The cockpit organizes clients, commercial plans, editorial periods, and content 
 
 The app can run fully in `stub` mode for safe public demos with no AI tokens, or with OpenAI providers for real generation.
 
-> Note: the README is in English for reviewers, recruiters, and open-source users. The product UI and generated editorial content are intentionally Spanish-first, because the MVP was built around a Spanish-language editorial operation.
+> The interface is in English for reviewers, recruiters, and open-source users. Existing client content, editorial guidelines, and agent-generated content retain their original language. API routes and stored status values remain unchanged.
 
 **Live demo:** [aramis-editorial.vercel.app](https://aramis-editorial.vercel.app) - runs in deterministic `stub` mode, so anyone can click through the full flow without consuming OpenAI tokens.
 

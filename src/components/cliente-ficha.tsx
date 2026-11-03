@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { AppTabs } from "@/components/app-tabs";
+import { formatIndustryLabel, formatStatusLabel } from "@/lib/ui-labels";
 import type { ClienteListItem } from "@/server/modules/cliente";
 import type { PeriodoEditorialListItem } from "@/server/modules/periodo-editorial";
 import type { PiezaContenidoListItem } from "@/server/modules/pieza-contenido";
@@ -28,24 +29,25 @@ type ActionOutcome = {
 const NEW_RUBRO_VALUE = "__new_rubro__";
 
 function formatRubroLabel(value: string) {
-  return value.replace(/_/g, " ");
+  return formatIndustryLabel(value);
 }
 
 function formatDate(value: string | null) {
   if (!value) {
-    return "sin fecha";
+    return "No date";
   }
 
-  return new Intl.DateTimeFormat("es-AR", {
+  return new Intl.DateTimeFormat("en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(value));
 }
 
 function truncate(value: string | null | undefined, max = 140) {
   if (!value) {
-    return "Sin detalle cargado.";
+    return "No details provided.";
   }
 
   if (value.length <= max) {
@@ -98,10 +100,10 @@ export function ClienteFicha({
     null;
   const selectedPlanLabel = selectedPlan
     ? `${selectedPlan.cantidadPosts} posts / ${selectedPlan.cantidadReels} reels`
-    : "Sin plan";
+    : "No plan";
   const selectedPeriodoLabel = selectedPeriodo
     ? formatDate(selectedPeriodo.fechaInicio)
-    : "Sin periodo";
+    : "No period";
 
   const [infoForm, setInfoForm] = useState({
     nombre: initialCliente.nombre,
@@ -149,7 +151,7 @@ export function ClienteFicha({
     const payload = (await response.json()) as { data?: T; error?: string };
 
     if (!response.ok) {
-      throw new Error(payload.error ?? "La solicitud devolvio un error.");
+      throw new Error(payload.error ?? "The request failed.");
     }
 
     return payload.data as T;
@@ -242,15 +244,15 @@ export function ClienteFicha({
       });
       setInfoRubroMode("existing");
       setActionOutcome({
-        title: "Cliente actualizado",
-        detail: summarizePayload(result),
+        title: "Client updated",
+        detail: `${result.nombre} was updated successfully.`,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Edicion de cliente fallo",
+        title: "Could not update client",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -298,16 +300,16 @@ export function ClienteFicha({
         activo: true,
       });
       setActionOutcome({
-        title: "Plan comercial guardado",
-        detail: summarizePayload(result),
+        title: "Service plan saved",
+        detail: `Saved a plan with ${result.cantidadPosts} posts and ${result.cantidadReels} reels.`,
         tone: "success",
       });
       setPlanComposerOpen(false);
     } catch (error) {
       setActionOutcome({
-        title: "Plan comercial fallo",
+        title: "Could not save service plan",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -320,8 +322,8 @@ export function ClienteFicha({
 
     if (!selectedPlan) {
       setActionOutcome({
-        title: "Periodo editorial",
-        detail: "Primero necesitas guardar un plan comercial para este cliente.",
+        title: "Editorial period",
+        detail: "Save a service plan for this client first.",
         tone: "danger",
       });
       return;
@@ -362,20 +364,17 @@ export function ClienteFicha({
       });
       await refreshPieces(result.idPeriodo);
       setActionOutcome({
-        title: "Periodo editorial creado",
-        detail: summarizePayload(
-          nextPeriodos.find((periodo) => periodo.idPeriodo === result.idPeriodo) ??
-            result,
-        ),
+        title: "Editorial period created",
+        detail: `Created the period starting ${formatDate(result.fechaInicio)}.`,
         tone: "success",
       });
       setPeriodoComposerOpen(false);
       setPeriodosListOpen(true);
     } catch (error) {
       setActionOutcome({
-        title: "Periodo editorial fallo",
+        title: "Could not create editorial period",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -390,8 +389,8 @@ export function ClienteFicha({
 
     if (!Number.isInteger(idPeriodo) || idPeriodo <= 0) {
       setActionOutcome({
-        title: "Alta retroactiva",
-        detail: "Selecciona un periodo valido antes de cargar contenido.",
+        title: "Add existing content",
+        detail: "Select a valid period before adding content.",
         tone: "danger",
       });
       return;
@@ -438,16 +437,16 @@ export function ClienteFicha({
         notasInternas: "",
       });
       setActionOutcome({
-        title: "Contenido retroactivo guardado",
-        detail: summarizePayload(result),
+        title: "Existing content saved",
+        detail: `${result.tituloTrabajo} was added to the selected period.`,
         tone: "success",
       });
       setRetroPieceComposerOpen(false);
     } catch (error) {
       setActionOutcome({
-        title: "Alta retroactiva fallo",
+        title: "Could not add existing content",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -461,32 +460,32 @@ export function ClienteFicha({
         <AppTabs />
         <div className="cabina-heading client-detail-heading">
           <div>
-            <p className="eyebrow">Ficha de cliente</p>
+            <p className="eyebrow">Client profile</p>
             <h1>{cliente.nombre}</h1>
             <div className="client-detail-tags">
               <span>{formatRubroLabel(cliente.rubro.rubro)}</span>
-              <span>{cliente.activo ? "activo" : "inactivo"}</span>
+              <span>{cliente.activo ? "Active" : "Inactive"}</span>
               <span>{selectedPlanLabel}</span>
               <span>{selectedPeriodoLabel}</span>
             </div>
           </div>
           <div className="client-detail-actions">
-            <div className="clients-stat-strip" aria-label="Resumen del cliente">
+            <div className="clients-stat-strip" aria-label="Client overview">
               <article className="clients-stat-card">
                 <strong>{planes.length}</strong>
-                <span>planes</span>
+                <span>plans</span>
               </article>
               <article className="clients-stat-card">
                 <strong>{periodos.length}</strong>
-                <span>periodos</span>
+                <span>periods</span>
               </article>
               <article className="clients-stat-card">
                 <strong>{piezas.length}</strong>
-                <span>piezas</span>
+                <span>pieces</span>
               </article>
             </div>
             <Link href="/clientes" className="mini-action client-detail-back">
-              Volver
+              Back
             </Link>
           </div>
         </div>
@@ -497,8 +496,8 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Datos base</p>
-                <h2>Info y lineamientos</h2>
+                <p className="eyebrow">Client details</p>
+                <h2>Information and guidelines</h2>
               </div>
             </div>
             <form
@@ -506,7 +505,7 @@ export function ClienteFicha({
               onSubmit={handleUpdateCliente}
             >
               <label className="client-field">
-                <span className="client-field-label">Nombre</span>
+                <span className="client-field-label">Name</span>
                 <input
                   className="field"
                   type="text"
@@ -517,11 +516,11 @@ export function ClienteFicha({
                       nombre: event.target.value,
                     }))
                   }
-                  placeholder="Nombre del cliente"
+                  placeholder="Client name"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Rubro</span>
+                <span className="client-field-label">Industry</span>
                 <select
                   className="field"
                   value={infoRubroMode === "new" ? NEW_RUBRO_VALUE : infoForm.rubro}
@@ -542,12 +541,12 @@ export function ClienteFicha({
                       {formatRubroLabel(rubro.rubro)} ({rubro.clientesCount})
                     </option>
                   ))}
-                  <option value={NEW_RUBRO_VALUE}>Crear nuevo rubro</option>
+                  <option value={NEW_RUBRO_VALUE}>Create industry</option>
                 </select>
               </label>
               {infoRubroMode === "new" ? (
                 <label className="client-field">
-                  <span className="client-field-label">Nuevo rubro</span>
+                  <span className="client-field-label">New industry</span>
                   <input
                     className="field"
                     type="text"
@@ -558,12 +557,12 @@ export function ClienteFicha({
                         rubro: event.target.value,
                       }))
                     }
-                    placeholder="Ej. Medicina estetica"
+                    placeholder="e.g. Aesthetic medicine"
                   />
                 </label>
               ) : null}
               <label className="client-field">
-                <span className="client-field-label">Notas generales</span>
+                <span className="client-field-label">General notes</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.notasGenerales}
@@ -573,11 +572,11 @@ export function ClienteFicha({
                       notasGenerales: event.target.value,
                     }))
                   }
-                  placeholder="Contexto operativo y acuerdos"
+                  placeholder="Operational context and agreements"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Notas estrategicas</span>
+                <span className="client-field-label">Strategy notes</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.notasEstrategicas}
@@ -587,11 +586,11 @@ export function ClienteFicha({
                       notasEstrategicas: event.target.value,
                     }))
                   }
-                  placeholder="Objetivos, diferenciales, foco comercial"
+                  placeholder="Goals, differentiators, business priorities"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Especificaciones editoriales</span>
+                <span className="client-field-label">Editorial specifications</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.especificacionesContenido}
@@ -601,11 +600,11 @@ export function ClienteFicha({
                       especificacionesContenido: event.target.value,
                     }))
                   }
-                  placeholder="Formatos, categorias validas, reglas y restricciones"
+                  placeholder="Formats, approved categories, rules and restrictions"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Bloque cierre caption</span>
+                <span className="client-field-label">Caption closing text</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.bloqueCierreCaption}
@@ -615,11 +614,11 @@ export function ClienteFicha({
                       bloqueCierreCaption: event.target.value,
                     }))
                   }
-                  placeholder="Cierre fijo para captions, si aplica"
+                  placeholder="Standard caption closing text, if applicable"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Datos de contacto</span>
+                <span className="client-field-label">Contact details</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.datosContacto}
@@ -629,11 +628,11 @@ export function ClienteFicha({
                       datosContacto: event.target.value,
                     }))
                   }
-                  placeholder="Firma comercial reutilizable"
+                  placeholder="Reusable business signature"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Audiencia</span>
+                <span className="client-field-label">Audience</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.audiencia}
@@ -643,11 +642,11 @@ export function ClienteFicha({
                       audiencia: event.target.value,
                     }))
                   }
-                  placeholder="A quien le hablamos"
+                  placeholder="Who we are speaking to"
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Temas / territorios</span>
+                <span className="client-field-label">Topics / content pillars</span>
                 <textarea
                   className="field field-textarea"
                   value={infoForm.temas}
@@ -657,11 +656,11 @@ export function ClienteFicha({
                       temas: event.target.value,
                     }))
                   }
-                  placeholder="Ejes editoriales frecuentes"
+                  placeholder="Recurring editorial themes"
                 />
               </label>
               <label className="client-field client-field-compact">
-                <span className="client-field-label">Tono</span>
+                <span className="client-field-label">Tone</span>
                 <input
                   className="field"
                   type="text"
@@ -672,11 +671,11 @@ export function ClienteFicha({
                       tono: event.target.value,
                     }))
                   }
-                  placeholder="Ej. cercano, profesional, claro"
+                  placeholder="e.g. approachable, professional, clear"
                 />
               </label>
               <label className="client-field client-field-compact">
-                <span className="client-field-label">A evitar</span>
+                <span className="client-field-label">Avoid</span>
                 <input
                   className="field"
                   type="text"
@@ -687,7 +686,7 @@ export function ClienteFicha({
                       aEvitar: event.target.value,
                     }))
                   }
-                  placeholder="Temas, palabras o enfoques"
+                  placeholder="Topics, words or approaches"
                 />
               </label>
               <label className="toggle">
@@ -701,7 +700,7 @@ export function ClienteFicha({
                     }))
                   }
                 />
-                <span>cliente activo</span>
+                <span>Active client</span>
               </label>
               <button
                 className="action-button"
@@ -712,7 +711,7 @@ export function ClienteFicha({
                   !infoForm.rubro.trim()
                 }
               >
-                {actionBusy === "info" ? "Guardando..." : "Guardar datos"}
+                {actionBusy === "info" ? "Saving..." : "Save details"}
               </button>
             </form>
           </section>
@@ -723,22 +722,22 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Operacion</p>
-                <h2>Plan comercial</h2>
+                <p className="eyebrow">Operations</p>
+                <h2>Service plan</h2>
               </div>
               <button
                 className="mini-action"
                 type="button"
                 onClick={() => setPlanComposerOpen((current) => !current)}
               >
-                {planComposerOpen ? "Cerrar alta" : "Editar plan"}
+                {planComposerOpen ? "Close form" : "Edit plan"}
               </button>
             </div>
             <div className="selected-client-summary">
-              <strong>Plan vigente</strong>
+              <strong>Current plan</strong>
               <span>{selectedPlanLabel}</span>
               <span>
-                {selectedPlan?.incluyePauta ? "Incluye pauta" : "Sin pauta"}
+                {selectedPlan?.incluyePauta ? "Includes paid ads" : "No paid ads"}
                 {selectedPlan?.costo ? ` - $${selectedPlan.costo}` : ""}
               </span>
             </div>
@@ -760,7 +759,7 @@ export function ClienteFicha({
                         cantidadPosts: event.target.value,
                       }))
                     }
-                    placeholder="Cantidad de posts"
+                    placeholder="Number of posts"
                   />
                 </label>
                 <label className="client-field">
@@ -776,11 +775,11 @@ export function ClienteFicha({
                         cantidadReels: event.target.value,
                       }))
                     }
-                    placeholder="Cantidad de reels"
+                    placeholder="Number of reels"
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Costo</span>
+                  <span className="client-field-label">Cost</span>
                   <input
                     className="field"
                     type="number"
@@ -793,7 +792,7 @@ export function ClienteFicha({
                         costo: event.target.value,
                       }))
                     }
-                    placeholder="Costo"
+                    placeholder="Cost"
                   />
                 </label>
                 <label className="toggle">
@@ -807,7 +806,7 @@ export function ClienteFicha({
                       }))
                     }
                   />
-                  <span>incluye pauta</span>
+                  <span>Include paid ads</span>
                 </label>
                 <label className="toggle">
                   <input
@@ -820,7 +819,7 @@ export function ClienteFicha({
                       }))
                     }
                   />
-                  <span>dejar como plan vigente</span>
+                  <span>Set as current plan</span>
                 </label>
                 <button
                   className="action-button"
@@ -831,7 +830,7 @@ export function ClienteFicha({
                     planForm.cantidadReels.trim() === ""
                   }
                 >
-                  {actionBusy === "plan" ? "Guardando..." : "Guardar plan"}
+                  {actionBusy === "plan" ? "Saving..." : "Save plan"}
                 </button>
               </form>
             ) : null}
@@ -840,8 +839,8 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Inicio operativo</p>
-                <h2>Periodo editorial</h2>
+                <p className="eyebrow">Get started</p>
+                <h2>Editorial period</h2>
               </div>
               <div className="client-panel-actions">
                 <button
@@ -850,7 +849,7 @@ export function ClienteFicha({
                   onClick={() => setPeriodosListOpen((current) => !current)}
                   disabled={periodos.length === 0}
                 >
-                  {periodosListOpen ? "Ocultar" : "Ver periodos"}
+                  {periodosListOpen ? "Hide" : "View periods"}
                 </button>
                 <button
                   className="mini-action mini-action-primary"
@@ -859,20 +858,20 @@ export function ClienteFicha({
                     setPeriodoComposerOpen((current) => !current)
                   }
                 >
-                  {periodoComposerOpen ? "Cerrar alta" : "Nuevo periodo"}
+                  {periodoComposerOpen ? "Close form" : "New period"}
                 </button>
               </div>
             </div>
             <div className="selected-client-summary">
               <strong>
                 {selectedPeriodo
-                  ? `Periodo seleccionado: ${formatDate(selectedPeriodo.fechaInicio)}`
-                  : "Sin periodos editoriales"}
+                  ? `Selected period: ${formatDate(selectedPeriodo.fechaInicio)}`
+                  : "No editorial periods"}
               </strong>
               <span>
                 {selectedPeriodo
-                  ? `${selectedPeriodo.estado.estado} - ${piezas.length} piezas visibles.`
-                  : "Crea el primer periodo para empezar a operar contenido."}
+                  ? `${formatStatusLabel(selectedPeriodo.estado.estado)} - ${piezas.length} visible pieces.`
+                  : "Create the first period to start managing content."}
               </span>
             </div>
             {periodoComposerOpen ? (
@@ -881,7 +880,7 @@ export function ClienteFicha({
                 onSubmit={handleCreatePeriodo}
               >
                 <label className="client-field">
-                  <span className="client-field-label">Fecha inicio</span>
+                  <span className="client-field-label">Start date</span>
                   <input
                     className="field"
                     type="date"
@@ -895,7 +894,7 @@ export function ClienteFicha({
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Estado inicial</span>
+                  <span className="client-field-label">Initial status</span>
                   <select
                     className="field"
                     value={periodoForm.estado}
@@ -906,14 +905,14 @@ export function ClienteFicha({
                       }))
                     }
                   >
-                    <option value="borrador">borrador</option>
-                    <option value="generado">generado</option>
-                    <option value="en_revision">en_revision</option>
-                    <option value="cerrado">cerrado</option>
+                    <option value="borrador">Draft</option>
+                    <option value="generado">Generated</option>
+                    <option value="en_revision">Under review</option>
+                    <option value="cerrado">Closed</option>
                   </select>
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Observaciones</span>
+                  <span className="client-field-label">Notes</span>
                   <textarea
                     className="field field-textarea"
                     value={periodoForm.observaciones}
@@ -923,7 +922,7 @@ export function ClienteFicha({
                         observaciones: event.target.value,
                       }))
                     }
-                    placeholder="Observaciones del periodo"
+                    placeholder="Period notes"
                   />
                 </label>
                 <button
@@ -931,7 +930,7 @@ export function ClienteFicha({
                   type="submit"
                   disabled={actionBusy === "periodo" || !periodoForm.fechaInicio}
                 >
-                  {actionBusy === "periodo" ? "Guardando..." : "Crear periodo"}
+                  {actionBusy === "periodo" ? "Saving..." : "Create period"}
                 </button>
               </form>
             ) : null}
@@ -956,12 +955,12 @@ export function ClienteFicha({
                     }}
                   >
                     <div className="piece-topline">
-                      <span className="pill pill-muted">{periodo.estado.estado}</span>
+                      <span className="pill pill-muted">{formatStatusLabel(periodo.estado.estado)}</span>
                       <span className="piece-date">
                         {formatDate(periodo.fechaInicio)}
                       </span>
                     </div>
-                    <h3>Periodo #{periodo.idPeriodo}</h3>
+                    <h3>Period #{periodo.idPeriodo}</h3>
                     <p>{truncate(periodo.observaciones, 110)}</p>
                   </button>
                 ))}
@@ -972,8 +971,8 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Carga manual</p>
-                <h2>Contenido retroactivo</h2>
+                <p className="eyebrow">Manual entry</p>
+                <h2>Existing content</h2>
               </div>
               <button
                 className="mini-action"
@@ -982,19 +981,19 @@ export function ClienteFicha({
                   setRetroPieceComposerOpen((current) => !current)
                 }
               >
-                {retroPieceComposerOpen ? "Cerrar alta" : "Cargar contenido"}
+                {retroPieceComposerOpen ? "Close form" : "Add content"}
               </button>
             </div>
             <div className="client-collapsed-summary">
               <strong>
                 {selectedPeriodo
-                  ? `Periodo ${formatDate(selectedPeriodo.fechaInicio)}`
-                  : "Sin periodo seleccionado"}
+                  ? `Period ${formatDate(selectedPeriodo.fechaInicio)}`
+                  : "No period selected"}
               </strong>
               <span>
                 {selectedPeriodo
-                  ? `${piezas.length} piezas cargadas en el periodo seleccionado.`
-                  : "Crea o selecciona un periodo antes de cargar contenido."}
+                  ? `${piezas.length} pieces in the selected period.`
+                  : "Create or select a period before adding content."}
               </span>
             </div>
             {retroPieceComposerOpen ? (
@@ -1003,7 +1002,7 @@ export function ClienteFicha({
                 onSubmit={handleCreateRetroPiece}
               >
                 <label className="client-field">
-                  <span className="client-field-label">Periodo</span>
+                  <span className="client-field-label">Period</span>
                   <select
                     className="field"
                     value={retroPieceForm.idPeriodo}
@@ -1014,16 +1013,16 @@ export function ClienteFicha({
                       }))
                     }
                   >
-                    <option value="">Seleccionar periodo</option>
+                    <option value="">Select period</option>
                     {periodos.map((periodo) => (
                       <option key={periodo.idPeriodo} value={periodo.idPeriodo}>
-                        {formatDate(periodo.fechaInicio)} - {periodo.estado.estado}
+                        {formatDate(periodo.fechaInicio)} - {formatStatusLabel(periodo.estado.estado)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Tipo</span>
+                  <span className="client-field-label">Type</span>
                   <select
                     className="field"
                     value={retroPieceForm.tipoPieza}
@@ -1045,7 +1044,7 @@ export function ClienteFicha({
                   </select>
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Titulo de trabajo</span>
+                  <span className="client-field-label">Working title</span>
                   <input
                     className="field"
                     type="text"
@@ -1056,11 +1055,11 @@ export function ClienteFicha({
                         tituloTrabajo: event.target.value,
                       }))
                     }
-                    placeholder="Titulo de trabajo"
+                    placeholder="Working title"
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Fecha planificada</span>
+                  <span className="client-field-label">Scheduled date</span>
                   <input
                     className="field"
                     type="date"
@@ -1074,7 +1073,7 @@ export function ClienteFicha({
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Brief / indicaciones</span>
+                  <span className="client-field-label">Brief / instructions</span>
                   <textarea
                     className="field field-textarea"
                     value={retroPieceForm.briefIndicaciones}
@@ -1084,7 +1083,7 @@ export function ClienteFicha({
                         briefIndicaciones: event.target.value,
                       }))
                     }
-                    placeholder="Brief o indicaciones"
+                    placeholder="Brief or instructions"
                   />
                 </label>
                 <label className="client-field">
@@ -1116,7 +1115,7 @@ export function ClienteFicha({
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Historias</span>
+                  <span className="client-field-label">Stories</span>
                   <textarea
                     className="field field-textarea"
                     value={retroPieceForm.historias}
@@ -1126,11 +1125,11 @@ export function ClienteFicha({
                         historias: event.target.value,
                       }))
                     }
-                    placeholder="Historias"
+                    placeholder="Stories"
                   />
                 </label>
                 <label className="client-field">
-                  <span className="client-field-label">Notas internas</span>
+                  <span className="client-field-label">Internal notes</span>
                   <textarea
                     className="field field-textarea"
                     value={retroPieceForm.notasInternas}
@@ -1140,7 +1139,7 @@ export function ClienteFicha({
                         notasInternas: event.target.value,
                       }))
                     }
-                    placeholder="Notas internas"
+                    placeholder="Internal notes"
                   />
                 </label>
                 <button
@@ -1153,8 +1152,8 @@ export function ClienteFicha({
                   }
                 >
                   {actionBusy === "retro-piece"
-                    ? "Guardando..."
-                    : "Guardar contenido"}
+                    ? "Saving..."
+                    : "Save content"}
                 </button>
               </form>
             ) : null}
@@ -1165,8 +1164,8 @@ export function ClienteFicha({
       <section className="panel client-panel-compact">
         <div className="panel-head">
           <div>
-            <p className="eyebrow">Revision</p>
-            <h2>Piezas del periodo seleccionado</h2>
+            <p className="eyebrow">Review</p>
+            <h2>Content in the selected period</h2>
           </div>
           <span className="toolbar-meta">{selectedPeriodoLabel}</span>
         </div>
@@ -1177,7 +1176,7 @@ export function ClienteFicha({
                 <span className={`pill pill-${pieza.tipoPieza}`}>
                   {pieza.tipoPieza}
                 </span>
-                <span className="pill pill-muted">{pieza.estado.estado}</span>
+                <span className="pill pill-muted">{formatStatusLabel(pieza.estado.estado)}</span>
                 <span className="piece-date">
                   {formatDate(pieza.fechaPlanificada)}
                 </span>
@@ -1185,18 +1184,18 @@ export function ClienteFicha({
               <h3>{pieza.tituloTrabajo}</h3>
               <p>{truncate(pieza.briefIndicaciones, 150)}</p>
               <div className="piece-meta">
-                <span>Draft: {pieza.draft ? "si" : "no"}</span>
-                <span>Caption: {pieza.caption ? "si" : "no"}</span>
-                <span>Stories: {pieza.historias ? "si" : "no"}</span>
+                <span>Draft: {pieza.draft ? "Yes" : "No"}</span>
+                <span>Caption: {pieza.caption ? "Yes" : "No"}</span>
+                <span>Stories: {pieza.historias ? "Yes" : "No"}</span>
               </div>
             </article>
           ))}
           {piezas.length === 0 ? (
             <div className="empty-state">
               <strong>
-                {piecesLoading ? "Cargando piezas..." : "No hay piezas cargadas."}
+                {piecesLoading ? "Loading content..." : "No content yet."}
               </strong>
-              <p>Usa el formulario retroactivo para empezar a poblar este periodo.</p>
+              <p>Use the existing content form to add content to this period.</p>
             </div>
           ) : null}
         </div>
@@ -1205,7 +1204,7 @@ export function ClienteFicha({
       {actionOutcome ? (
         <aside className={`console-console tone-${actionOutcome.tone}`}>
           <div className="console-head">
-            <p className="eyebrow">Ultima accion</p>
+            <p className="eyebrow">Latest action</p>
             <strong>{actionOutcome.title}</strong>
           </div>
           <pre>{actionOutcome.detail}</pre>

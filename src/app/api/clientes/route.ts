@@ -32,8 +32,8 @@ export async function POST(request: Request) {
       {
         error:
           process.env.NODE_ENV !== "production" && error instanceof Error
-            ? `No se pudo crear el cliente. ${error.message}`
-            : "No se pudo crear el cliente.",
+            ? `Could not create the client. ${error.message}`
+            : "Could not create the client.",
       },
       { status: 500 },
     );

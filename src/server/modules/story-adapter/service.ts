@@ -53,7 +53,7 @@ export class StoryAdapterProviderError extends Error {
 function readRecord(value: unknown, fieldName: string) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
     throw new StoryAdapterContractError(
-      `El campo '${fieldName}' debe ser un objeto.`,
+      `The field '${fieldName}' must be an object.`,
     );
   }
 
@@ -63,7 +63,7 @@ function readRecord(value: unknown, fieldName: string) {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new StoryAdapterContractError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -84,7 +84,7 @@ function readOptionalNullablePositiveInt(value: unknown, fieldName: string) {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new StoryAdapterContractError(`El campo '${fieldName}' es obligatorio.`);
+    throw new StoryAdapterContractError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -100,7 +100,7 @@ function readOptionalNullableString(value: unknown, fieldName: string) {
   }
 
   if (typeof value !== "string") {
-    throw new StoryAdapterContractError(`El campo '${fieldName}' debe ser texto.`);
+    throw new StoryAdapterContractError(`The field '${fieldName}' must be text.`);
   }
 
   const trimmed = value.trim();
@@ -113,7 +113,7 @@ function parseStoryAdapterMode(
 ): StoryAdapterMode {
   if (value !== "single_piece" && value !== "batch_period") {
     throw new StoryAdapterContractError(
-      `El campo '${fieldName}' debe ser 'single_piece' o 'batch_period'.`,
+      `The field '${fieldName}' must be 'single_piece' or 'batch_period'.`,
     );
   }
 
@@ -130,13 +130,13 @@ export function parseStoryAdapterRunInput(raw: unknown): StoryAdapterRunInput {
   if (mode === "single_piece") {
     if (idPieza == null) {
       throw new StoryAdapterContractError(
-        "El modo 'single_piece' requiere 'idPieza'.",
+        "The mode 'single_piece' requires 'idPieza'.",
       );
     }
 
     if (idPeriodo !== undefined) {
       throw new StoryAdapterContractError(
-        "El campo 'idPeriodo' no aplica para 'single_piece'.",
+        "The field 'idPeriodo' does not apply to 'single_piece'.",
       );
     }
 
@@ -149,13 +149,13 @@ export function parseStoryAdapterRunInput(raw: unknown): StoryAdapterRunInput {
 
   if (idPeriodo == null) {
     throw new StoryAdapterContractError(
-      "El modo 'batch_period' requiere 'idPeriodo'.",
+      "The mode 'batch_period' requires 'idPeriodo'.",
     );
   }
 
   if (idPieza !== undefined) {
     throw new StoryAdapterContractError(
-      "El campo 'idPieza' no aplica para 'batch_period'.",
+      "The field 'idPieza' does not apply to 'batch_period'.",
     );
   }
 
@@ -171,7 +171,7 @@ function parseStoryAdapterSingleResult(raw: unknown): StoryAdapterSingleResult {
 
   if ("summary" in result || "items" in result) {
     throw new StoryAdapterContractError(
-      "El resultado single_piece no debe incluir 'summary' ni 'items'.",
+      "The single_piece result must not include 'summary' or 'items'.",
     );
   }
 
@@ -196,7 +196,7 @@ function parseStoryAdapterBatchResult(raw: unknown): StoryAdapterBatchResult {
   const result = readRecord(raw, "storyAdapterResult");
 
   if (!Array.isArray(result.items)) {
-    throw new StoryAdapterContractError("El campo 'items' debe ser un array.");
+    throw new StoryAdapterContractError("The field 'items' must be an array.");
   }
 
   return {
@@ -293,7 +293,7 @@ function tryParseJsonPayload(value: string) {
       }
 
       throw new StoryAdapterProviderError(
-        "OpenAI devolvio un payload no parseable como JSON para Story Adapter.",
+        "OpenAI returned invalid JSON for Story Adapter.",
       );
     }
   }
@@ -324,7 +324,7 @@ async function loadSinglePieceContext(idPieza: number) {
   });
 
   if (!pieza) {
-    throw new StoryAdapterContractError("La pieza indicada no existe.");
+    throw new StoryAdapterContractError("The selected content piece does not exist.");
   }
 
   return { pieza };
@@ -348,7 +348,7 @@ async function loadBatchPieceIds(idPeriodo: number) {
   });
 
   if (!periodo) {
-    throw new StoryAdapterContractError("El periodo indicado no existe.");
+    throw new StoryAdapterContractError("The selected period does not exist.");
   }
 
   return periodo.piezas.map((pieza) => pieza.idPieza);
@@ -484,7 +484,7 @@ function readStoryAdapterReasoningEffort() {
   }
 
   throw new StoryAdapterProviderError(
-    "OPENAI_REASONING_EFFORT_STORY_ADAPTER debe ser none, minimal, low, medium, high o xhigh.",
+    "OPENAI_REASONING_EFFORT_STORY_ADAPTER must be none, minimal, low, medium, high or xhigh.",
   );
 }
 
@@ -621,7 +621,7 @@ async function runSingleStoryAdapterWithOpenAI(
 
   if (!response.output_text || response.output_text.trim().length === 0) {
     throw new StoryAdapterProviderError(
-      "OpenAI devolvio una respuesta vacia para Story Adapter.",
+      "OpenAI returned an empty response for Story Adapter.",
     );
   }
 
@@ -635,7 +635,7 @@ async function runSingleStoryAdapterWithOpenAI(
     }
 
     throw new StoryAdapterProviderError(
-      "OpenAI devolvio un payload no parseable como JSON para Story Adapter.",
+      "OpenAI returned invalid JSON for Story Adapter.",
     );
   }
 

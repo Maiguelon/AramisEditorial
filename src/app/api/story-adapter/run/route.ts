@@ -17,7 +17,7 @@ function parseProvider(value: unknown) {
   }
 
   throw new StoryAdapterContractError(
-    "El campo 'provider' debe ser 'stub' o 'openai'.",
+    "The field 'provider' must be 'stub' or 'openai'.",
   );
 }
 
@@ -30,7 +30,7 @@ function parsePersist(value: unknown) {
     return value;
   }
 
-  throw new StoryAdapterContractError("El campo 'persist' debe ser boolean.");
+  throw new StoryAdapterContractError("The field 'persist' must be a boolean.");
 }
 
 export async function POST(request: Request) {
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     console.error("Error running story adapter", error);
 
     return NextResponse.json(
-      { error: "No se pudo ejecutar Story Adapter." },
+      { error: "Could not run Story Adapter." },
       { status: 500 },
     );
   }

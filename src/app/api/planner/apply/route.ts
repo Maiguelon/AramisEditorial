@@ -18,19 +18,19 @@ function parseProvider(value: unknown): "stub" | "openai" | undefined {
   }
 
   throw new PlannerContractError(
-    "El campo 'provider' debe ser 'stub' o 'openai'.",
+    "The field 'provider' must be 'stub' or 'openai'.",
   );
 }
 
 function parseApplyPayload(raw: unknown) {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new PlannerContractError("El body debe ser un objeto JSON.");
+    throw new PlannerContractError("The request body must be a JSON object.");
   }
 
   const payload = raw as Record<string, unknown>;
 
   if (!("input" in payload) || !("result" in payload)) {
-    throw new PlannerContractError("Debes enviar 'input' y 'result'.");
+    throw new PlannerContractError("Provide 'input' and 'result'.");
   }
 
   return {
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     console.error("Error applying planner proposal", error);
 
     return NextResponse.json(
-      { error: "No se pudo aplicar la propuesta del Planner." },
+      { error: "Could not apply the Planner proposal." },
       { status: 500 },
     );
   }

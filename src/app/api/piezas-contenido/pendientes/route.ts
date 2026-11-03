@@ -19,7 +19,7 @@ export async function GET() {
     console.error("Error listing pending piezas", error);
 
     return NextResponse.json(
-      { error: "No se pudieron listar las tareas pendientes." },
+      { error: "Could not load pending tasks." },
       { status: 500 },
     );
   }

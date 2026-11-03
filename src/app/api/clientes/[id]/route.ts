@@ -11,7 +11,7 @@ function parseClienteId(rawId: string) {
   const idCliente = Number(rawId);
 
   if (!Number.isInteger(idCliente) || idCliente <= 0) {
-    throw new ClienteValidationError("El id de cliente debe ser un entero positivo.");
+    throw new ClienteValidationError("The client ID must be a positive integer.");
   }
 
   return idCliente;
@@ -35,7 +35,7 @@ export async function GET(
     console.error("Error getting cliente", error);
 
     return NextResponse.json(
-      { error: "No se pudo obtener el cliente." },
+      { error: "Could not load the client." },
       { status: 500 },
     );
   }
@@ -60,7 +60,7 @@ export async function PUT(
     console.error("Error updating cliente", error);
 
     return NextResponse.json(
-      { error: "No se pudo actualizar el cliente." },
+      { error: "Could not update the client." },
       { status: 500 },
     );
   }

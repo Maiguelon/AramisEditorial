@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     console.error("Error listing planes comerciales", error);
 
     return NextResponse.json(
-      { error: "No se pudieron listar los planes comerciales." },
+      { error: "Could not load service plans." },
       { status: 500 },
     );
   }
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     console.error("Error creating plan comercial", error);
 
     return NextResponse.json(
-      { error: "No se pudo crear el plan comercial." },
+      { error: "Could not create the service plan." },
       { status: 500 },
     );
   }

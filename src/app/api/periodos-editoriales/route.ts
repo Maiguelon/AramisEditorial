@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     console.error("Error listing periodos editoriales", error);
 
     return NextResponse.json(
-      { error: "No se pudieron listar los periodos editoriales." },
+      { error: "Could not load editorial periods." },
       { status: 500 },
     );
   }
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     console.error("Error creating periodo editorial", error);
 
     return NextResponse.json(
-      { error: "No se pudo crear el periodo editorial." },
+      { error: "Could not create the editorial period." },
       { status: 500 },
     );
   }

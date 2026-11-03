@@ -10,7 +10,7 @@ function parsePiezaId(rawId: string) {
   const idPieza = Number(rawId);
 
   if (!Number.isInteger(idPieza) || idPieza <= 0) {
-    throw new PiezaContenidoValidationError("El id de pieza debe ser un entero positivo.");
+    throw new PiezaContenidoValidationError("The piece ID must be a positive integer.");
   }
 
   return idPieza;
@@ -37,7 +37,7 @@ export async function PUT(
     console.error("Error updating pieza de contenido", error);
 
     return NextResponse.json(
-      { error: "No se pudo actualizar la pieza de contenido." },
+      { error: "Could not update the content piece." },
       { status: 500 },
     );
   }

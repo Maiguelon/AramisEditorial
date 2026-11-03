@@ -20,7 +20,7 @@ export class OrquestadorContractError extends Error {
 
 function readRecord(value: unknown, fieldName: string) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
-    throw new OrquestadorContractError(`El campo '${fieldName}' debe ser un objeto.`);
+    throw new OrquestadorContractError(`The field '${fieldName}' must be an object.`);
   }
 
   return value as Record<string, unknown>;
@@ -37,7 +37,7 @@ function readOptionalNullablePositiveInt(value: unknown, fieldName: string) {
 
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new OrquestadorContractError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -51,7 +51,7 @@ function parseEventType(value: unknown, fieldName: string): OrquestadorEventType
     value !== "manual_run"
   ) {
     throw new OrquestadorContractError(
-      `El campo '${fieldName}' debe ser 'period_started', 'input_created' o 'manual_run'.`,
+      `The field '${fieldName}' must be 'period_started', 'input_created' or 'manual_run'.`,
     );
   }
 
@@ -66,19 +66,19 @@ export function parseOrquestadorRunInput(raw: unknown): OrquestadorRunInput {
 
   if (eventType === "period_started" && idPeriodo == null) {
     throw new OrquestadorContractError(
-      "El evento 'period_started' requiere 'idPeriodo'.",
+      "The event 'period_started' requires 'idPeriodo'.",
     );
   }
 
   if (eventType === "input_created" && idInput == null) {
     throw new OrquestadorContractError(
-      "El evento 'input_created' requiere 'idInput'.",
+      "The event 'input_created' requires 'idInput'.",
     );
   }
 
   if (eventType === "manual_run" && idPeriodo == null && idInput == null) {
     throw new OrquestadorContractError(
-      "El evento 'manual_run' requiere 'idPeriodo' o 'idInput'.",
+      "The event 'manual_run' requires 'idPeriodo' or 'idInput'.",
     );
   }
 
@@ -114,7 +114,7 @@ async function loadPeriodo(idPeriodo: number) {
   });
 
   if (!periodo) {
-    throw new OrquestadorContractError("El periodo indicado no existe.");
+    throw new OrquestadorContractError("The selected period does not exist.");
   }
 
   return periodo;
@@ -144,7 +144,7 @@ async function loadInputManual(idInput: number) {
   });
 
   if (!inputManual) {
-    throw new OrquestadorContractError("El input manual indicado no existe.");
+    throw new OrquestadorContractError("The selected manual input does not exist.");
   }
 
   return inputManual;
@@ -203,7 +203,7 @@ async function resolvePlan(input: OrquestadorRunInput): Promise<OrquestadorResol
 
     if (!periodo) {
       throw new OrquestadorContractError(
-        "No se encontro un periodo editorial activo para el cliente del input manual.",
+        "No active editorial period was found for this client.",
       );
     }
 
@@ -282,7 +282,7 @@ export async function runOrquestador(
 
   if (resolvedPlan.idPeriodo <= 0) {
     throw new OrquestadorContractError(
-      "No se pudo resolver un periodo valido para la corrida.",
+      "Could not find a valid period for this run.",
     );
   }
 

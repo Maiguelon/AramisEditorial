@@ -91,7 +91,7 @@ function toOptionalIsoString(value: Date | null) {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -100,7 +100,7 @@ function readRequiredPositiveInt(value: unknown, fieldName: string) {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new PiezaContenidoValidationError(`El campo '${fieldName}' es obligatorio.`);
+    throw new PiezaContenidoValidationError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -113,7 +113,7 @@ function readOptionalString(value: unknown, fieldName: string) {
 
   if (typeof value !== "string") {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser texto.`,
+      `The field '${fieldName}' must be text.`,
     );
   }
 
@@ -136,7 +136,7 @@ function readOptionalPositiveInt(value: unknown, fieldName: string) {
 
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser un entero positivo o null.`,
+      `The field '${fieldName}' must be a positive integer or null.`,
     );
   }
 
@@ -150,7 +150,7 @@ function readOptionalDate(value: unknown, fieldName: string) {
 
   if (typeof value !== "string") {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser una fecha ISO o null.`,
+      `The field '${fieldName}' must be an ISO date or null.`,
     );
   }
 
@@ -158,7 +158,7 @@ function readOptionalDate(value: unknown, fieldName: string) {
 
   if (Number.isNaN(parsed.getTime())) {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser una fecha valida.`,
+      `The field '${fieldName}' must be a valid date.`,
     );
   }
 
@@ -175,7 +175,7 @@ function parseTipoPieza(value: unknown, fieldName: string): PiezaContenidoTipo {
     value !== "carousel"
   ) {
     throw new PiezaContenidoValidationError(
-      `El campo '${fieldName}' debe ser 'post', 'reel', 'story' o 'carousel'.`,
+      `The field '${fieldName}' must be 'post', 'reel', 'story' or 'carousel'.`,
     );
   }
 
@@ -195,7 +195,7 @@ function parseEditableEstado(
   }
 
   throw new PiezaContenidoValidationError(
-    `El campo '${fieldName}' debe ser 'draft', 'lista_interna' o 'con_cambios'.`,
+    `The field '${fieldName}' must be 'draft', 'lista_interna' or 'con_cambios'.`,
   );
 }
 
@@ -264,7 +264,7 @@ function capitalize(value: string) {
 
 function formatMonthLabel(value: Date) {
   return capitalize(
-    new Intl.DateTimeFormat("es-AR", {
+    new Intl.DateTimeFormat("en-US", {
       month: "long",
       timeZone: "UTC",
     }).format(value),
@@ -377,7 +377,7 @@ export function parseListPiezasContenidoFilters(
 ): ListPiezasContenidoFilters {
   if (!rawIdPeriodo) {
     throw new PiezaContenidoValidationError(
-      "El query param 'idPeriodo' es obligatorio.",
+      "The query parameter 'idPeriodo' is required.",
     );
   }
 
@@ -385,7 +385,7 @@ export function parseListPiezasContenidoFilters(
 
   if (!Number.isInteger(idPeriodo) || idPeriodo <= 0) {
     throw new PiezaContenidoValidationError(
-      "El query param 'idPeriodo' debe ser un entero positivo.",
+      "The query parameter 'idPeriodo' must be a positive integer.",
     );
   }
 
@@ -396,7 +396,7 @@ export function parseCreatePiezaContenidoInput(
   raw: unknown,
 ): CreatePiezaContenidoInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new PiezaContenidoValidationError("El body debe ser un objeto JSON.");
+    throw new PiezaContenidoValidationError("The request body must be a JSON object.");
   }
 
   const input = raw as Record<string, unknown>;
@@ -425,7 +425,7 @@ export function parseUpdatePiezaContenidoInput(
   raw: unknown,
 ): UpdatePiezaContenidoInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new PiezaContenidoValidationError("El body debe ser un objeto JSON.");
+    throw new PiezaContenidoValidationError("The request body must be a JSON object.");
   }
 
   const input = raw as Record<string, unknown>;
@@ -465,7 +465,7 @@ export function parseUpdatePiezaContenidoInput(
 
   if (Object.keys(parsed).length === 0) {
     throw new PiezaContenidoValidationError(
-      "Debes enviar al menos un campo editable para actualizar la pieza.",
+      "Provide at least one editable field to update the piece.",
     );
   }
 
@@ -480,7 +480,7 @@ async function assertPeriodoExists(idPeriodo: number) {
 
   if (!periodo) {
     throw new PiezaContenidoValidationError(
-      "El periodo editorial indicado no existe.",
+      "The selected editorial period does not exist.",
     );
   }
 }
@@ -492,7 +492,7 @@ async function assertPiezaExists(idPieza: number) {
   });
 
   if (!pieza) {
-    throw new PiezaContenidoValidationError("La pieza indicada no existe.");
+    throw new PiezaContenidoValidationError("The selected content piece does not exist.");
   }
 }
 
@@ -576,7 +576,7 @@ async function findDraftStateId() {
 
   if (!estado) {
     throw new PiezaContenidoValidationError(
-      "No existe el estado base 'draft' para crear piezas.",
+      "The base status 'draft' is missing for content creation.",
     );
   }
 
@@ -595,7 +595,7 @@ async function findEstadoPiezaId(estado: NonNullable<UpdatePiezaContenidoInput["
 
   if (!row) {
     throw new PiezaContenidoValidationError(
-      `No existe el estado base '${estado}' para actualizar piezas.`,
+      `Missing base status '${estado}' for updating content.`,
     );
   }
 

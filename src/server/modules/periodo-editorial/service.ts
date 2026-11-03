@@ -38,7 +38,7 @@ export class PeriodoEditorialValidationError extends Error {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new PeriodoEditorialValidationError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -52,7 +52,7 @@ function readOptionalString(value: unknown, fieldName: string) {
 
   if (typeof value !== "string") {
     throw new PeriodoEditorialValidationError(
-      `El campo '${fieldName}' debe ser texto.`,
+      `The field '${fieldName}' must be text.`,
     );
   }
 
@@ -63,7 +63,7 @@ function readOptionalString(value: unknown, fieldName: string) {
 function parseDateString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new PeriodoEditorialValidationError(
-      `El campo '${fieldName}' es obligatorio y debe ser una fecha ISO.`,
+      `The field '${fieldName}' is required and must be an ISO date.`,
     );
   }
 
@@ -71,7 +71,7 @@ function parseDateString(value: unknown, fieldName: string) {
 
   if (Number.isNaN(parsed.getTime())) {
     throw new PeriodoEditorialValidationError(
-      `El campo '${fieldName}' debe ser una fecha valida.`,
+      `The field '${fieldName}' must be a valid date.`,
     );
   }
 
@@ -125,7 +125,7 @@ export function parseCreatePeriodoEditorialInput(
 ): CreatePeriodoEditorialInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
     throw new PeriodoEditorialValidationError(
-      "El body debe ser un objeto JSON.",
+      "The request body must be a JSON object.",
     );
   }
 
@@ -159,7 +159,7 @@ export function parseListPeriodosEditorialesFilters(
 
     if (!Number.isInteger(idPlanComercial) || idPlanComercial <= 0) {
       throw new PeriodoEditorialValidationError(
-        "El query param 'idPlanComercial' debe ser un entero positivo.",
+        "The query parameter 'idPlanComercial' must be a positive integer.",
       );
     }
 
@@ -171,7 +171,7 @@ export function parseListPeriodosEditorialesFilters(
 
     if (!Number.isInteger(idCliente) || idCliente <= 0) {
       throw new PeriodoEditorialValidationError(
-        "El query param 'idCliente' debe ser un entero positivo.",
+        "The query parameter 'idCliente' must be a positive integer.",
       );
     }
 
@@ -189,7 +189,7 @@ async function assertPlanComercialExists(idPlanComercial: number) {
 
   if (!plan) {
     throw new PeriodoEditorialValidationError(
-      "El plan comercial indicado no existe.",
+      "The selected service plan does not exist.",
     );
   }
 }
@@ -201,7 +201,7 @@ async function findEstadoPeriodoByNombre(estado: string) {
 
   if (!estadoPeriodo) {
     throw new PeriodoEditorialValidationError(
-      `El estado de periodo '${estado}' no existe.`,
+      `The period status '${estado}' does not exist.`,
     );
   }
 
@@ -224,7 +224,7 @@ async function assertPeriodoDoesNotExist(
 
   if (periodo) {
     throw new PeriodoEditorialValidationError(
-      "Ya existe un periodo editorial para ese plan comercial y esa fecha de inicio.",
+      "An editorial period already exists for this service plan and start date.",
     );
   }
 }

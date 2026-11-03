@@ -29,7 +29,7 @@ export class PlanComercialValidationError extends Error {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new PlanComercialValidationError(
-      `El campo '${fieldName}' debe ser un entero mayor o igual a 0.`,
+      `The field '${fieldName}' must be a whole number of zero or more.`,
     );
   }
 
@@ -43,7 +43,7 @@ function readOptionalBoolean(value: unknown, fieldName: string) {
 
   if (typeof value !== "boolean") {
     throw new PlanComercialValidationError(
-      `El campo '${fieldName}' debe ser boolean.`,
+      `The field '${fieldName}' must be a boolean.`,
     );
   }
 
@@ -57,7 +57,7 @@ function readOptionalCosto(value: unknown) {
 
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw new PlanComercialValidationError(
-      "El campo 'costo' debe ser un numero mayor o igual a 0.",
+      "The field 'costo' must be a number of zero or more.",
     );
   }
 
@@ -68,7 +68,7 @@ export function parseCreatePlanComercialInput(
   raw: unknown,
 ): CreatePlanComercialInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new PlanComercialValidationError("El body debe ser un objeto JSON.");
+    throw new PlanComercialValidationError("The request body must be a JSON object.");
   }
 
   const input = raw as Record<string, unknown>;
@@ -100,7 +100,7 @@ export function parseListPlanesComercialesFilters(
 
   if (!Number.isInteger(idCliente) || idCliente <= 0) {
     throw new PlanComercialValidationError(
-      "El query param 'idCliente' debe ser un entero positivo.",
+      "The query parameter 'idCliente' must be a positive integer.",
     );
   }
 
@@ -131,7 +131,7 @@ async function assertClienteExists(idCliente: number) {
   });
 
   if (!cliente) {
-    throw new PlanComercialValidationError("El cliente indicado no existe.");
+    throw new PlanComercialValidationError("The selected client does not exist.");
   }
 }
 

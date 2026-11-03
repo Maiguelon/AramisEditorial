@@ -18,7 +18,7 @@ function parseProvider(value: unknown) {
   }
 
   throw new PlannerContractError(
-    "El campo 'provider' debe ser 'stub' o 'openai'.",
+    "The field 'provider' must be 'stub' or 'openai'.",
   );
 }
 
@@ -31,7 +31,7 @@ function parsePersist(value: unknown) {
     return value;
   }
 
-  throw new PlannerContractError("El campo 'persist' debe ser boolean.");
+  throw new PlannerContractError("The field 'persist' must be a boolean.");
 }
 
 export async function POST(request: Request) {
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     console.error("Error running planner", error);
 
     return NextResponse.json(
-      { error: "No se pudo ejecutar Planner." },
+      { error: "Could not run Planner." },
       { status: 500 },
     );
   }

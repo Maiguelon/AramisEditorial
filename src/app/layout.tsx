@@ -13,8 +13,8 @@ const displayFont = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "Aramis Cabina Editorial",
-  description: "Cabina interna para operar el MVP editorial de Aramis.",
+  title: "Aramis Editorial Cockpit",
+  description: "Plan, write and review social content in the Aramis editorial workspace.",
 };
 
 export default function RootLayout({
@@ -23,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
+    <html lang="en">
       <body className={`${bodyFont.variable} ${displayFont.variable}`}>
         {children}
       </body>

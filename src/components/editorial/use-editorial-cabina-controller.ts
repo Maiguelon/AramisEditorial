@@ -55,7 +55,7 @@ async function requestJson<T>(path: string, init?: RequestInit) {
   const payload = (await response.json()) as JsonEnvelope<T>;
 
   if (!response.ok) {
-    throw new Error(payload.error ?? "La solicitud devolvio un error.");
+    throw new Error(payload.error ?? "The request failed.");
   }
 
   return payload.data as T;
@@ -709,7 +709,7 @@ export function useEditorialCabinaController({
       });
 
       if (!body.result) {
-        throw new Error("El Planner no devolvio una variante util.");
+        throw new Error("Planner did not return a usable variation.");
       }
 
       const replacementOperation = pickReplacementOperation(
@@ -719,7 +719,7 @@ export function useEditorialCabinaController({
 
       if (!replacementOperation) {
         throw new Error(
-          "El Planner no devolvio una operacion compatible para reemplazar esta pieza del plan.",
+          "Planner did not return a compatible operation to replace this piece.",
         );
       }
 
@@ -748,15 +748,15 @@ export function useEditorialCabinaController({
       });
       setRebuildOperationPrompt("");
       setActionOutcome({
-        title: "Pieza del plan re-generada",
+        title: "Planned piece regenerated",
         detail: body.result.summary,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Re-generacion del plan fallo",
+        title: "Could not regenerate planned piece",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -784,9 +784,9 @@ export function useEditorialCabinaController({
         parsedCustomPosts + parsedCustomReels <= 0
       ) {
         setActionOutcome({
-          title: "Cantidad invalida",
+          title: "Invalid quantity",
           detail:
-            "La cantidad custom debe tener posts y reels como enteros positivos o cero, con al menos una pieza total.",
+            "Post and reel quantities must be whole numbers of zero or more, with at least one piece in total.",
           tone: "danger",
         });
         return;
@@ -841,17 +841,17 @@ export function useEditorialCabinaController({
       await refreshPieces(periodo.idPeriodo);
 
       setActionOutcome({
-        title: "Periodo creado",
+        title: "Period created",
         detail: keepPlanPieceCount
-          ? "Se creo el periodo y quedo listo para generar su bloque desde editorial."
-          : "Se creo el periodo con una cantidad custom de posts y reels para este bloque.",
+          ? "The period is ready for plan generation in the editorial workspace."
+          : "The period was created with custom post and reel quantities.",
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "No se pudo crear el periodo",
+        title: "Could not create period",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -907,19 +907,19 @@ export function useEditorialCabinaController({
       }
 
       setActionOutcome({
-        title: isApproval ? "Tarea aprobada internamente" : "Tarea guardada",
+        title: isApproval ? "Task approved internally" : "Task saved",
         detail: isApproval
           ? preferredNextTaskId != null
-            ? "La pieza paso a lista interna y la cabina avanzo a la siguiente tarea."
-            : "La pieza paso a lista interna. No quedan mas tareas pendientes."
-          : summarizePayload(body),
+            ? "The piece is ready internally. The next task is now selected."
+            : "The piece is ready internally. There are no remaining tasks."
+          : `Saved changes to ${body.tituloTrabajo}.`,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: isApproval ? "Aprobacion fallo" : "Guardado fallo",
+        title: isApproval ? "Could not approve task" : "Could not save changes",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -953,7 +953,7 @@ export function useEditorialCabinaController({
           field === "draft" ? body.result?.draft : body.result?.caption;
 
         if (!nextValue) {
-          throw new Error("La regeneracion no devolvio contenido util.");
+          throw new Error("Regeneration did not return usable content.");
         }
 
         updateTaskField(field, nextValue);
@@ -976,25 +976,25 @@ export function useEditorialCabinaController({
         const nextValue = body.result?.historias;
 
         if (!nextValue) {
-          throw new Error("La regeneracion no devolvio historias utiles.");
+          throw new Error("Regeneration did not return usable stories.");
         }
 
         updateTaskField("historias", nextValue);
       }
 
       setActionOutcome({
-        title: `${field === "historias" ? "Historias" : field} re-generado`,
+        title: `${field === "historias" ? "Stories" : field} regenerated`,
         detail: regenPrompt.trim()
-          ? `Se aplico un ajuste puntual: ${regenPrompt.trim()}`
-          : "Se genero una nueva variante sin instrucciones extra.",
+          ? `Applied specific instructions: ${regenPrompt.trim()}`
+          : "Generated a new variation without additional instructions.",
         tone: "success",
       });
       closeRegenerationField();
     } catch (error) {
       setActionOutcome({
-        title: "Re-generacion fallo",
+        title: "Could not regenerate content",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -1057,7 +1057,7 @@ export function useEditorialCabinaController({
       const nextHistorias = storyBody.result?.historias;
 
       if (!nextDraft || !nextCaption || !nextHistorias) {
-        throw new Error("La recreacion no devolvio una pieza completa.");
+        throw new Error("Recreation did not return a complete piece.");
       }
 
       setTaskForm((current) => ({
@@ -1068,15 +1068,15 @@ export function useEditorialCabinaController({
       }));
       closeRecreatePieceComposer();
       setActionOutcome({
-        title: "Pieza recreada",
-        detail: `Se genero una nueva version completa a partir de este pedido: ${instructions}`,
+        title: "Piece recreated",
+        detail: `Generated a complete new version using these instructions: ${instructions}`,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Recreacion fallo",
+        title: "Could not recreate piece",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -1107,7 +1107,7 @@ export function useEditorialCabinaController({
       });
 
       if (!body.result) {
-        throw new Error("No se pudo generar la propuesta del periodo.");
+        throw new Error("Could not generate a proposal for this period.");
       }
 
       setRebuildProposal(body.result);
@@ -1117,16 +1117,16 @@ export function useEditorialCabinaController({
       setRebuildTargetPeriodoId(selectedPeriodoId);
       setActionOutcome({
         title: isCreatingPeriodoPlan
-          ? "Propuesta de plan lista"
-          : "Propuesta de periodo lista",
+          ? "Plan proposal ready"
+          : "Period proposal ready",
         detail: body.result.summary,
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Propuesta fallo",
+        title: "Could not generate proposal",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -1190,18 +1190,18 @@ export function useEditorialCabinaController({
         execution.storyAdapterRuns?.filter((run) => run.success).length ?? 0;
 
       setActionOutcome({
-        title: isCreatingPeriodoPlan ? "Plan creado" : "Periodo replanteado",
+        title: isCreatingPeriodoPlan ? "Plan created" : "Period replanned",
         detail:
           hydratedPieces > 0
-            ? `Se aplico la propuesta y se regeneraron contenidos para ${hydratedPieces} piezas. Historias: ${generatedStories}.`
-            : "Se aplico la propuesta del periodo.",
+            ? `Applied the proposal and regenerated content for ${hydratedPieces} pieces. Stories: ${generatedStories}.`
+            : "The period proposal was applied.",
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Aplicacion fallo",
+        title: "Could not apply proposal",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {

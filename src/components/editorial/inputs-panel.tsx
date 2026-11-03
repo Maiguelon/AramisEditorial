@@ -11,8 +11,8 @@ export function InputsPanel({ pendingInputs }: InputsPanelProps) {
     <div className="panel panel-inputs">
       <div className="panel-head">
         <div>
-          <p className="eyebrow">Señales activas</p>
-          <h2>Inputs pendientes</h2>
+          <p className="eyebrow">Active inputs</p>
+          <h2>Pending inputs</h2>
         </div>
       </div>
       <div className="input-list">
@@ -27,10 +27,10 @@ export function InputsPanel({ pendingInputs }: InputsPanelProps) {
             </h3>
             <p>{truncate(input.detalle, 140)}</p>
             <div className="piece-meta">
-              <span>Origen: {input.origen}</span>
+              <span>Source: {input.origen}</span>
               <span>
-                Periodo:{" "}
-                {input.periodo ? formatDate(input.periodo.fechaInicio) : "sin asignar"}
+                Period:{" "}
+                {input.periodo ? formatDate(input.periodo.fechaInicio) : "Unassigned"}
               </span>
             </div>
           </article>
@@ -38,8 +38,8 @@ export function InputsPanel({ pendingInputs }: InputsPanelProps) {
 
         {pendingInputs.length === 0 ? (
           <div className="empty-state">
-            <strong>No hay inputs pendientes.</strong>
-            <p>La cola de señales manuales esta limpia por ahora.</p>
+            <strong>No pending inputs.</strong>
+            <p>All manual inputs have been processed.</p>
           </div>
         ) : null}
       </div>

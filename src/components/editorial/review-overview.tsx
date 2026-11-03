@@ -14,18 +14,18 @@ function normalizeFilter(value: string) {
 }
 
 const MONTH_OPTIONS = [
-  { value: "01", label: "Enero" },
-  { value: "02", label: "Febrero" },
-  { value: "03", label: "Marzo" },
-  { value: "04", label: "Abril" },
-  { value: "05", label: "Mayo" },
-  { value: "06", label: "Junio" },
-  { value: "07", label: "Julio" },
-  { value: "08", label: "Agosto" },
-  { value: "09", label: "Septiembre" },
-  { value: "10", label: "Octubre" },
-  { value: "11", label: "Noviembre" },
-  { value: "12", label: "Diciembre" },
+  { value: "01", label: "January" },
+  { value: "02", label: "February" },
+  { value: "03", label: "March" },
+  { value: "04", label: "April" },
+  { value: "05", label: "May" },
+  { value: "06", label: "June" },
+  { value: "07", label: "July" },
+  { value: "08", label: "August" },
+  { value: "09", label: "September" },
+  { value: "10", label: "October" },
+  { value: "11", label: "November" },
+  { value: "12", label: "December" },
 ];
 
 type ReviewOverviewProps = {
@@ -96,7 +96,7 @@ export function ReviewOverview({
           ]),
         ),
         ([idCliente, nombre]) => ({ idCliente, nombre }),
-      ).sort((left, right) => left.nombre.localeCompare(right.nombre, "es")),
+      ).sort((left, right) => left.nombre.localeCompare(right.nombre, "en")),
     [pendingPeriods],
   );
   const filteredPendingPeriods =
@@ -151,17 +151,17 @@ export function ReviewOverview({
       <div className="review-summary-panel">
         <div className="panel-head review-summary-head">
           <div>
-            <p className="eyebrow">Revisiones pendientes</p>
+            <p className="eyebrow">Pending reviews</p>
             <div className="review-title-row">
-              <h2>Periodos en revision</h2>
+              <h2>Periods under review</h2>
               <div className="review-stat-strip">
                 <article className="review-stat-card">
                   <strong>{pendingPeriods.length}</strong>
-                  <span>periodos pendientes</span>
+                  <span>pending periods</span>
                 </article>
                 <article className="review-stat-card">
                   <strong>{pendingPieces}</strong>
-                  <span>piezas por revisar</span>
+                  <span>pieces awaiting review</span>
                 </article>
               </div>
             </div>
@@ -173,7 +173,7 @@ export function ReviewOverview({
               disabled={activePlans.length === 0}
               onClick={onToggleCreatePeriodComposer}
             >
-              {createPeriodOpen ? "Cerrar" : "Crear periodo"}
+              {createPeriodOpen ? "Close" : "Create period"}
             </button>
           </div>
         </div>
@@ -182,7 +182,7 @@ export function ReviewOverview({
           <div className="review-create-period-box">
             <div className="review-create-period-grid">
               <label className="field-block">
-                <span className="field-label">Cliente</span>
+                <span className="field-label">Client</span>
                 <select
                   className="field"
                   value={createPeriodPlanId ?? ""}
@@ -199,7 +199,7 @@ export function ReviewOverview({
                 </select>
               </label>
               <label className="field-block">
-                <span className="field-label">Fecha de inicio</span>
+                <span className="field-label">Start date</span>
                 <input
                   className="field"
                   type="date"
@@ -212,7 +212,7 @@ export function ReviewOverview({
             </div>
             <div className="review-create-period-options">
               <label className="switch-row">
-                <span className="field-label">Mantener cantidad de piezas del plan</span>
+                <span className="field-label">Use the plan's content quantities</span>
                 <button
                   className={`switch-button${keepPlanPieceCount ? " switch-button-active" : ""}`}
                   type="button"
@@ -225,8 +225,8 @@ export function ReviewOverview({
               </label>
               {keepPlanPieceCount ? (
                 <p className="review-create-period-note">
-                  Se usaran {selectedPlanTotalPieces} piezas del plan activo:{" "}
-                  {selectedPlan?.cantidadPosts ?? 0} posts y{" "}
+                  Use {selectedPlanTotalPieces}  pieces from the active plan:{" "}
+                  {selectedPlan?.cantidadPosts ?? 0}  posts and{" "}
                   {selectedPlan?.cantidadReels ?? 0} reels.
                 </p>
               ) : (
@@ -267,7 +267,7 @@ export function ReviewOverview({
                 disabled={actionBusy === "period-create"}
                 onClick={onCloseCreatePeriodComposer}
               >
-                Cancelar
+                Cancel
               </button>
               <button
                 className="mini-action mini-action-primary"
@@ -279,7 +279,7 @@ export function ReviewOverview({
                 }
                 onClick={onCreatePeriod}
               >
-                {actionBusy === "period-create" ? "Creando..." : "Crear periodo"}
+                {actionBusy === "period-create" ? "Creating..." : "Create period"}
               </button>
             </div>
           </div>
@@ -292,7 +292,7 @@ export function ReviewOverview({
               value={pendingClientFilter}
               onChange={(event) => setPendingClientFilter(event.target.value)}
             >
-              <option value="">Todos los clientes</option>
+              <option value="">All clients</option>
               {pendingClientOptions.map((client) => (
                 <option key={client.idCliente} value={client.idCliente}>
                   {client.nombre}
@@ -314,18 +314,18 @@ export function ReviewOverview({
                   onClick={() => onSelectPendingPeriod(period)}
                 >
                   <div className="period-row-main">
-                    <span className="period-row-kicker">Bloque en curso</span>
+                    <span className="period-row-kicker">Current period</span>
                     <div className="period-row-title-line">
                       <strong>{period.cliente.nombre}</strong>
                       {isSelected ? (
-                        <span className="review-period-focus-pill">En foco</span>
+                        <span className="review-period-focus-pill">Selected</span>
                       ) : null}
                     </div>
                     <span className="period-row-meta">{period.etiquetaPeriodo}</span>
                   </div>
                   <div className="period-row-status">
                     <strong>{summarizeRevision(period)}</strong>
-                    <span>{period.piezasPendientes} por aprobar</span>
+                    <span>{period.piezasPendientes}  awaiting approval</span>
                   </div>
                 </button>
               );
@@ -333,13 +333,13 @@ export function ReviewOverview({
 
             {pendingPeriods.length === 0 ? (
               <div className="empty-state compact-empty review-empty-state">
-                <strong>No hay periodos con revision abierta.</strong>
-                <p>Lo generado y revisable ya quedo ordenado por ahora.</p>
+                <strong>No periods awaiting review.</strong>
+                <p>All generated content has been reviewed for now.</p>
               </div>
             ) : filteredPendingPeriods.length === 0 ? (
               <div className="empty-state compact-empty review-empty-state">
-                <strong>No hay bloques para ese cliente.</strong>
-                <p>Elegí otro cliente para volver a ver bloques abiertos.</p>
+                <strong>No open periods for this client.</strong>
+                <p>Choose another client to view open periods.</p>
               </div>
             ) : null}
           </div>
@@ -349,39 +349,39 @@ export function ReviewOverview({
       <details className="review-archive">
         <summary className="review-archive-summary">
           <div>
-            <p className="eyebrow">Tareas completadas</p>
+            <p className="eyebrow">Completed tasks</p>
             <div className="review-title-row">
-              <h2>Bloques ya revisados</h2>
+              <h2>Reviewed periods</h2>
               <article className="review-stat-card review-stat-card-muted">
                 <strong>{completedPeriods.length}</strong>
-                <span>periodos revisados</span>
+                <span>reviewed periods</span>
               </article>
             </div>
           </div>
           <span className="review-archive-toggle">
-            {completedPeriods.length > 0 ? "Ver archivo" : "Sin archivo"}
+            {completedPeriods.length > 0 ? "View archive" : "No archive"}
           </span>
         </summary>
 
         <div className="review-archive-filters">
           <label className="period-filter-block">
-            <span>Cliente</span>
+            <span>Client</span>
             <input
               className="period-filter-field"
               type="search"
-              placeholder="Buscar cliente"
+              placeholder="Search clients"
               value={completedClientQuery}
               onChange={(event) => setCompletedClientQuery(event.target.value)}
             />
           </label>
           <label className="period-filter-block">
-            <span>Mes</span>
+            <span>Month</span>
             <select
               className="period-filter-field"
               value={completedMonthFilter}
               onChange={(event) => setCompletedMonthFilter(event.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">All</option>
               {MONTH_OPTIONS.map((month) => (
                 <option key={month.value} value={month.value}>
                   {month.label}
@@ -390,13 +390,13 @@ export function ReviewOverview({
             </select>
           </label>
           <label className="period-filter-block period-filter-block-year">
-            <span>Anio</span>
+            <span>Year</span>
             <select
               className="period-filter-field"
               value={completedYearFilter}
               onChange={(event) => setCompletedYearFilter(event.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">All</option>
               {completedYearOptions.map((year) => (
                 <option key={year} value={year}>
                   {year}
@@ -413,31 +413,31 @@ export function ReviewOverview({
               className="period-row period-row-done"
             >
               <div className="period-row-main">
-                <span className="period-row-kicker">Archivo reciente</span>
+                <span className="period-row-kicker">Recent archive</span>
                 <strong>{period.cliente.nombre}</strong>
                 <span className="period-row-meta">
-                  {period.totalPiezas} piezas revisadas
+                  {period.totalPiezas}  reviewed pieces
                 </span>
               </div>
               <div className="period-row-status period-row-status-done">
                 <span className="review-period-focus-pill review-period-focus-pill-done">
-                  Cerrado
+                  Closed
                 </span>
                 <strong>{period.etiquetaPeriodo}</strong>
-                <span>Bloque completo</span>
+                <span>Period complete</span>
               </div>
             </article>
           ))}
 
           {completedPeriods.length === 0 ? (
             <div className="empty-state compact-empty review-empty-state">
-              <strong>Todavia no hay bloques cerrados.</strong>
-              <p>Cuando cierres un periodo completo, aparece aca como referencia.</p>
+              <strong>No completed periods yet.</strong>
+              <p>Completed periods will appear here for reference.</p>
             </div>
           ) : filteredCompletedPeriods.length === 0 ? (
             <div className="empty-state compact-empty review-empty-state">
-              <strong>No hay bloques cerrados con esos filtros.</strong>
-              <p>Cambia el cliente o el mes para ampliar el archivo.</p>
+              <strong>No completed periods match these filters.</strong>
+              <p>Change the client or month to see more archived periods.</p>
             </div>
           ) : null}
         </div>

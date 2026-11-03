@@ -11,7 +11,7 @@ export function AppTabs() {
   const editorialActive = !clientesActive && !configActive;
 
   return (
-    <nav className="app-tabs" aria-label="Secciones principales">
+    <nav className="app-tabs" aria-label="Main navigation">
       <Link
         href="/"
         className={`app-tab${editorialActive ? " app-tab-active" : ""}`}
@@ -22,13 +22,13 @@ export function AppTabs() {
         href="/clientes"
         className={`app-tab${clientesActive ? " app-tab-active" : ""}`}
       >
-        Clientes
+        Clients
       </Link>
       <Link
         href="/configuracion"
         className={`app-tab${configActive ? " app-tab-active" : ""}`}
       >
-        Configuracion
+        Settings
       </Link>
     </nav>
   );

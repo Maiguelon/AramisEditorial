@@ -51,7 +51,7 @@ export class WriterProviderError extends Error {
 
 function readRecord(value: unknown, fieldName: string) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
-    throw new WriterContractError(`El campo '${fieldName}' debe ser un objeto.`);
+    throw new WriterContractError(`The field '${fieldName}' must be an object.`);
   }
 
   return value as Record<string, unknown>;
@@ -60,7 +60,7 @@ function readRecord(value: unknown, fieldName: string) {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new WriterContractError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -81,7 +81,7 @@ function readOptionalNullablePositiveInt(value: unknown, fieldName: string) {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new WriterContractError(`El campo '${fieldName}' es obligatorio.`);
+    throw new WriterContractError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -97,7 +97,7 @@ function readOptionalNullableString(value: unknown, fieldName: string) {
   }
 
   if (typeof value !== "string") {
-    throw new WriterContractError(`El campo '${fieldName}' debe ser texto.`);
+    throw new WriterContractError(`The field '${fieldName}' must be text.`);
   }
 
   const trimmed = value.trim();
@@ -107,7 +107,7 @@ function readOptionalNullableString(value: unknown, fieldName: string) {
 function parseWriterMode(value: unknown, fieldName: string): WriterMode {
   if (value !== "draft" && value !== "caption" && value !== "revise") {
     throw new WriterContractError(
-      `El campo '${fieldName}' debe ser 'draft', 'caption' o 'revise'.`,
+      `The field '${fieldName}' must be 'draft', 'caption' or 'revise'.`,
     );
   }
 
@@ -131,7 +131,7 @@ function assertFieldsAreAbsent(
 ) {
   for (const field of forbiddenFields) {
     if (field in result) {
-      throw new WriterContractError(`El campo '${field}' no aplica para este modo.`);
+      throw new WriterContractError(`The field '${field}' does not apply to this mode.`);
     }
   }
 }
@@ -163,7 +163,7 @@ function parseWriterReviseResult(raw: unknown): WriterReviseResult {
 
   if (draft === undefined && caption === undefined) {
     throw new WriterContractError(
-      "El modo 'revise' requiere al menos uno de: draft o caption.",
+      "The mode 'revise' requires at least one of: draft or caption.",
     );
   }
 
@@ -487,7 +487,7 @@ function readWriterReasoningEffort() {
   }
 
   throw new WriterProviderError(
-    "OPENAI_REASONING_EFFORT_WRITER debe ser none, minimal, low, medium, high o xhigh.",
+    "OPENAI_REASONING_EFFORT_WRITER must be none, minimal, low, medium, high or xhigh.",
   );
 }
 
@@ -654,7 +654,7 @@ async function loadWriterStubContext(input: WriterRunInput) {
   });
 
   if (!pieza) {
-    throw new WriterContractError("La pieza indicada no existe.");
+    throw new WriterContractError("The selected content piece does not exist.");
   }
 
   const inputManual =
@@ -672,12 +672,12 @@ async function loadWriterStubContext(input: WriterRunInput) {
         });
 
   if (input.idInput != null && !inputManual) {
-    throw new WriterContractError("El input manual indicado no existe.");
+    throw new WriterContractError("The selected manual input does not exist.");
   }
 
   if (inputManual && inputManual.idCliente !== pieza.periodo.planComercial.idCliente) {
     throw new WriterContractError(
-      "El input manual indicado no pertenece al cliente de la pieza.",
+      "The manual input does not belong to the client for this piece.",
     );
   }
 
@@ -686,7 +686,7 @@ async function loadWriterStubContext(input: WriterRunInput) {
     inputManual.periodo.idPeriodo !== pieza.idPeriodo
   ) {
     throw new WriterContractError(
-      "El input manual indicado pertenece a otro periodo editorial.",
+      "The manual input belongs to a different editorial period.",
     );
   }
 
@@ -946,7 +946,7 @@ export async function runWriterWithOpenAI(
 
   if (!response.output_text || response.output_text.trim().length === 0) {
     throw new WriterProviderError(
-      "OpenAI devolvio una respuesta vacia para Writer.",
+      "OpenAI returned an empty response for Writer.",
     );
   }
 
@@ -956,7 +956,7 @@ export async function runWriterWithOpenAI(
     parsedResponse = JSON.parse(response.output_text);
   } catch {
     throw new WriterProviderError(
-      "OpenAI devolvio un payload no parseable como JSON para Writer.",
+      "OpenAI returned invalid JSON for Writer.",
     );
   }
 
@@ -975,7 +975,7 @@ export async function runWriterAndPersist(
 
   if (closedPieceStates.has(context.pieza.estadoPieza.estado)) {
     throw new WriterContractError(
-      "La pieza indicada esta en un estado cerrado y Writer no puede persistir cambios sobre ella.",
+      "This piece is closed. Writer cannot save changes to it.",
     );
   }
 

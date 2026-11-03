@@ -16,7 +16,7 @@ function parsePlannerProvider(value: unknown) {
   }
 
   throw new OrquestadorContractError(
-    "El campo 'plannerProvider' debe ser 'stub' o 'openai'.",
+    "The field 'plannerProvider' must be 'stub' or 'openai'.",
   );
 }
 
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     console.error("Error running orquestador", error);
 
     return NextResponse.json(
-      { error: "No se pudo ejecutar Orquestador." },
+      { error: "Could not run Orchestrator." },
       { status: 500 },
     );
   }

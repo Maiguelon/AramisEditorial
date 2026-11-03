@@ -37,7 +37,7 @@ export class ClienteValidationError extends Error {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new ClienteValidationError(`El campo '${fieldName}' es obligatorio.`);
+    throw new ClienteValidationError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -49,7 +49,7 @@ function readOptionalString(value: unknown) {
   }
 
   if (typeof value !== "string") {
-    throw new ClienteValidationError("Se esperaba texto en un campo opcional.");
+    throw new ClienteValidationError("An optional field must be text.");
   }
 
   const trimmed = value.trim();
@@ -62,7 +62,7 @@ function readOptionalBoolean(value: unknown) {
   }
 
   if (typeof value !== "boolean") {
-    throw new ClienteValidationError("El campo 'activo' debe ser boolean.");
+    throw new ClienteValidationError("The field 'activo' must be a boolean.");
   }
 
   return value;
@@ -108,7 +108,7 @@ function parseLineamiento(raw: unknown): LineamientoClienteInput | undefined {
   }
 
   if (typeof raw !== "object" || Array.isArray(raw)) {
-    throw new ClienteValidationError("El campo 'lineamiento' debe ser un objeto.");
+    throw new ClienteValidationError("The field 'lineamiento' must be an object.");
   }
 
   const lineamiento = raw as Record<string, unknown>;
@@ -123,7 +123,7 @@ function parseLineamiento(raw: unknown): LineamientoClienteInput | undefined {
 
 export function parseCreateClienteInput(raw: unknown): CreateClienteInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new ClienteValidationError("El body debe ser un objeto JSON.");
+    throw new ClienteValidationError("The request body must be a JSON object.");
   }
 
   const input = raw as Record<string, unknown>;
@@ -177,7 +177,7 @@ async function findClienteById(idCliente: number) {
   });
 
   if (!cliente) {
-    throw new ClienteValidationError("El cliente indicado no existe.");
+    throw new ClienteValidationError("The selected client does not exist.");
   }
 
   return cliente;

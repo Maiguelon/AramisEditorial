@@ -70,7 +70,7 @@ const closedPieceStates = new Set(["aprobada", "publicada", "descartada"]);
 
 function readRecord(value: unknown, fieldName: string) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
-    throw new PlannerContractError(`El campo '${fieldName}' debe ser un objeto.`);
+    throw new PlannerContractError(`The field '${fieldName}' must be an object.`);
   }
 
   return value as Record<string, unknown>;
@@ -79,7 +79,7 @@ function readRecord(value: unknown, fieldName: string) {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -104,7 +104,7 @@ function readOptionalNullablePositiveInt(value: unknown, fieldName: string) {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new PlannerContractError(`El campo '${fieldName}' es obligatorio.`);
+    throw new PlannerContractError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -120,7 +120,7 @@ function readOptionalNullableString(value: unknown, fieldName: string) {
   }
 
   if (typeof value !== "string") {
-    throw new PlannerContractError(`El campo '${fieldName}' debe ser texto.`);
+    throw new PlannerContractError(`The field '${fieldName}' must be text.`);
   }
 
   const trimmed = value.trim();
@@ -133,7 +133,7 @@ function readOptionalBoolean(value: unknown, fieldName: string) {
   }
 
   if (typeof value !== "boolean") {
-    throw new PlannerContractError(`El campo '${fieldName}' debe ser boolean.`);
+    throw new PlannerContractError(`The field '${fieldName}' must be a boolean.`);
   }
 
   return value;
@@ -150,7 +150,7 @@ function readOptionalNullablePositiveOrder(value: unknown, fieldName: string) {
 
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser un entero positivo o null.`,
+      `The field '${fieldName}' must be a positive integer or null.`,
     );
   }
 
@@ -162,7 +162,7 @@ function normalizeDateOnlyString(value: string, fieldName: string) {
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe usar formato YYYY-MM-DD.`,
+      `The field '${fieldName}' must use YYYY-MM-DD format.`,
     );
   }
 
@@ -170,7 +170,7 @@ function normalizeDateOnlyString(value: string, fieldName: string) {
 
   if (Number.isNaN(parsed.getTime())) {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser una fecha valida.`,
+      `The field '${fieldName}' must be a valid date.`,
     );
   }
 
@@ -188,7 +188,7 @@ function readOptionalNullableDateOnly(value: unknown, fieldName: string) {
 
   if (typeof value !== "string") {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser texto en formato YYYY-MM-DD.`,
+      `The field '${fieldName}' must be text in YYYY-MM-DD format.`,
     );
   }
 
@@ -198,7 +198,7 @@ function readOptionalNullableDateOnly(value: unknown, fieldName: string) {
 function parsePlannerMode(value: unknown, fieldName: string): PlannerMode {
   if (value !== "initial_plan" && value !== "replan") {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser 'initial_plan' o 'replan'.`,
+      `The field '${fieldName}' must be 'initial_plan' or 'replan'.`,
     );
   }
 
@@ -210,14 +210,14 @@ function parsePlannerTipoPieza(
   fieldName: string,
 ): PlannerTipoPieza {
   if (typeof value !== "string") {
-    throw new PlannerContractError(`El campo '${fieldName}' es obligatorio.`);
+    throw new PlannerContractError(`The field '${fieldName}' is required.`);
   }
 
   const normalized = value.trim().toLowerCase();
 
   if (!plannerTiposPieza.includes(normalized as PlannerTipoPieza)) {
     throw new PlannerContractError(
-      `El campo '${fieldName}' debe ser uno de: post, reel, story, carousel.`,
+      `The field '${fieldName}' must be one of: post, reel, story, carousel.`,
     );
   }
 
@@ -276,7 +276,7 @@ function shouldRecommendHistorias(params: {
 
 function readRequiredNull(value: unknown, fieldName: string) {
   if (value !== null) {
-    throw new PlannerContractError(`El campo '${fieldName}' debe ser null.`);
+    throw new PlannerContractError(`The field '${fieldName}' must be null.`);
   }
 
   return null;
@@ -290,7 +290,7 @@ function assertFieldsAreAbsent(
   for (const field of forbiddenFields) {
     if (field in operation) {
       throw new PlannerContractError(
-        `El campo '${fieldPrefix}.${field}' no aplica para esta accion.`,
+        `The field '${fieldPrefix}.${field}' does not apply to this action.`,
       );
     }
   }
@@ -405,7 +405,7 @@ function parseUpdatePieceOperation(
 
   if (!hasMutableField) {
     throw new PlannerContractError(
-      `La accion '${prefix}.action' = 'update_piece' requiere al menos un campo modificable.`,
+      `The action '${prefix}.action' = 'update_piece' requires at least one editable field.`,
     );
   }
 
@@ -474,7 +474,7 @@ function parseMarkRescheduledOperation(
     operation.fechaPlanificada == null
   ) {
     throw new PlannerContractError(
-      `La accion '${prefix}.action' = 'mark_rescheduled' requiere 'ordenCalendario' o 'fechaPlanificada'.`,
+      `The action '${prefix}.action' = 'mark_rescheduled' requires 'ordenCalendario' or 'fechaPlanificada'.`,
     );
   }
 
@@ -495,7 +495,7 @@ function parsePlannerOperation(raw: unknown, index: number): PlannerOperation {
       return parseMarkRescheduledOperation(operation, index);
     default:
       throw new PlannerContractError(
-        `El campo 'operations[${index}].action' debe ser una accion valida del Planner.`,
+        `The field 'operations[${index}].action' must be a valid Planner action.`,
       );
   }
 }
@@ -515,7 +515,7 @@ export function parsePlannerResult(raw: unknown): PlannerResult {
   const result = readRecord(raw, "plannerResult");
 
   if (!Array.isArray(result.operations)) {
-    throw new PlannerContractError("El campo 'operations' debe ser un array.");
+    throw new PlannerContractError("The field 'operations' must be an array.");
   }
 
   return {
@@ -958,7 +958,7 @@ async function loadPlannerStubContext(input: PlannerRunInput) {
   });
 
   if (!periodo) {
-    throw new PlannerContractError("El periodo indicado no existe.");
+    throw new PlannerContractError("The selected period does not exist.");
   }
 
   const plannerInput =
@@ -976,12 +976,12 @@ async function loadPlannerStubContext(input: PlannerRunInput) {
         });
 
   if (input.idInput != null && !plannerInput) {
-    throw new PlannerContractError("El input manual indicado no existe.");
+    throw new PlannerContractError("The selected manual input does not exist.");
   }
 
   if (plannerInput && plannerInput.idCliente !== periodo.planComercial.idCliente) {
     throw new PlannerContractError(
-      "El input manual indicado no pertenece al cliente del periodo.",
+      "The manual input does not belong to the client for this period.",
     );
   }
 
@@ -990,7 +990,7 @@ async function loadPlannerStubContext(input: PlannerRunInput) {
     plannerInput.periodo.idPeriodo !== periodo.idPeriodo
   ) {
     throw new PlannerContractError(
-      "El input manual indicado pertenece a otro periodo editorial.",
+      "The manual input belongs to a different editorial period.",
     );
   }
 
@@ -1132,7 +1132,7 @@ function readPlannerReasoningEffort() {
   }
 
   throw new PlannerProviderError(
-    "OPENAI_REASONING_EFFORT_PLANNER debe ser none, minimal, low, medium, high o xhigh.",
+    "OPENAI_REASONING_EFFORT_PLANNER must be none, minimal, low, medium, high or xhigh.",
   );
 }
 
@@ -1611,7 +1611,7 @@ function buildReplanStubResult(context: Awaited<ReturnType<typeof loadPlannerStu
               ],
       });
     default:
-      throw new PlannerContractError("Tipo de input manual no soportado por el stub.");
+      throw new PlannerContractError("This manual input type is not supported in demo mode.");
   }
 }
 
@@ -1816,7 +1816,7 @@ export async function runPlannerWithOpenAI(
 
   if (!response.output_text || response.output_text.trim().length === 0) {
     throw new PlannerProviderError(
-      "OpenAI devolvio una respuesta vacia para Planner.",
+      "OpenAI returned an empty response for Planner.",
     );
   }
 
@@ -1826,7 +1826,7 @@ export async function runPlannerWithOpenAI(
     parsedResponse = JSON.parse(response.output_text);
   } catch {
     throw new PlannerProviderError(
-      "OpenAI devolvio un payload no parseable como JSON para Planner.",
+      "OpenAI returned invalid JSON for Planner.",
     );
   }
 
@@ -1863,7 +1863,7 @@ export async function applyPlannerResult(
   });
 
   if (!periodo) {
-    throw new PlannerExecutionError("El periodo indicado no existe.");
+    throw new PlannerExecutionError("The selected period does not exist.");
   }
 
   if (normalizedInput.idInput != null) {
@@ -1877,7 +1877,7 @@ export async function applyPlannerResult(
     });
 
     if (!inputManual) {
-      throw new PlannerExecutionError("El input manual indicado no existe.");
+      throw new PlannerExecutionError("The selected manual input does not exist.");
     }
   }
 
@@ -1900,7 +1900,7 @@ export async function applyPlannerResult(
 
   if (!draftStateId || !discardedStateId || !rescheduledStateId) {
     throw new PlannerExecutionError(
-      "Faltan estados base de pieza requeridos para aplicar Planner.",
+      "Required content statuses are missing; the Planner proposal cannot be applied.",
     );
   }
 
@@ -2141,7 +2141,7 @@ async function hydratePlannerExecution(
         error:
           error instanceof Error
             ? error.message
-            : "Writer fallo mientras Planner intentaba hidratar la pieza.",
+            : "Writer could not generate content for the planned piece.",
       });
     }
   }
@@ -2170,7 +2170,7 @@ async function hydratePlannerExecution(
         error:
           error instanceof Error
             ? error.message
-            : "Story Adapter fallo mientras Planner intentaba hidratar la pieza.",
+            : "Story Adapter could not generate stories for the planned piece.",
       });
     }
   }

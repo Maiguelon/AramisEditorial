@@ -76,7 +76,7 @@ function formStateToPayload(
 }
 
 function formatUpdatedAt(value: string) {
-  return new Intl.DateTimeFormat("es-AR", {
+  return new Intl.DateTimeFormat("en-US", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -92,7 +92,7 @@ async function fetchJson<T>(path: string, init?: RequestInit) {
   const payload = (await response.json()) as { data?: T; error?: string };
 
   if (!response.ok) {
-    throw new Error(payload.error ?? "La solicitud devolvio un error.");
+    throw new Error(payload.error ?? "The request failed.");
   }
 
   return payload.data as T;
@@ -165,15 +165,15 @@ export function ConfiguracionEditorialPanel({
       setConfig(nextConfig);
       setForm(configToFormState(nextConfig));
       setActionOutcome({
-        title: "Configuracion guardada",
-        detail: "Los agentes van a usar estos lineamientos en las proximas generaciones.",
+        title: "Settings saved",
+        detail: "The agents will use these guidelines the next time they generate content.",
         tone: "success",
       });
     } catch (error) {
       setActionOutcome({
-        title: "Guardado fallo",
+        title: "Could not save changes",
         detail:
-          error instanceof Error ? error.message : "Ocurrio un error inesperado.",
+          error instanceof Error ? error.message : "An unexpected error occurred.",
         tone: "danger",
       });
     } finally {
@@ -187,11 +187,11 @@ export function ConfiguracionEditorialPanel({
         <AppTabs />
         <div className="cabina-heading config-heading">
           <div>
-            <p className="eyebrow">Sistema editorial</p>
-            <h1>Configuracion</h1>
+            <p className="eyebrow">Editorial system</p>
+            <h1>Settings</h1>
           </div>
           <div className="config-heading-meta">
-            <span>Actualizado {formatUpdatedAt(config.updatedAt)}</span>
+            <span>Updated {formatUpdatedAt(config.updatedAt)}</span>
           </div>
         </div>
       </section>
@@ -200,13 +200,13 @@ export function ConfiguracionEditorialPanel({
         <section className="panel config-panel">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Base</p>
-              <h2>Reglas globales</h2>
+              <p className="eyebrow">General</p>
+              <h2>Global rules</h2>
             </div>
           </div>
           <div className="config-field-grid">
             <label className="client-field config-field-large">
-              <span className="client-field-label">Voz base</span>
+              <span className="client-field-label">Brand voice</span>
               <textarea
                 className="field field-textarea"
                 value={form.vozMarcaBase}
@@ -216,7 +216,7 @@ export function ConfiguracionEditorialPanel({
               />
             </label>
             <label className="client-field config-field-large">
-              <span className="client-field-label">Reglas de seguridad</span>
+              <span className="client-field-label">Safety rules</span>
               <textarea
                 className="field field-textarea"
                 value={form.reglasSeguridad}
@@ -226,14 +226,14 @@ export function ConfiguracionEditorialPanel({
               />
             </label>
             <label className="client-field config-field-full">
-              <span className="client-field-label">Extra global</span>
+              <span className="client-field-label">Additional global instructions</span>
               <textarea
                 className="field field-textarea field-textarea-compact"
                 value={form.instruccionesExtraGlobales}
                 onChange={(event) =>
                   updateField("instruccionesExtraGlobales", event.target.value)
                 }
-                placeholder="Ajustes temporales para todos los agentes"
+                placeholder="Temporary instructions for all agents"
               />
             </label>
           </div>
@@ -244,12 +244,12 @@ export function ConfiguracionEditorialPanel({
             <div className="panel-head">
               <div>
                 <p className="eyebrow">Planner</p>
-                <h2>Planificacion</h2>
+                <h2>Planning</h2>
               </div>
             </div>
             <div className="config-field-stack">
               <label className="client-field">
-                <span className="client-field-label">Objetivo del plan</span>
+                <span className="client-field-label">Plan objective</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.plannerObjetivo}
@@ -261,20 +261,20 @@ export function ConfiguracionEditorialPanel({
               <div className="config-toggle-card">
                 <div className="config-toggle-copy">
                   <div className="config-label-with-help">
-                    <span className="client-field-label">Formatos de feed</span>
+                    <span className="client-field-label">Feed formats</span>
                     <button
                       className="config-help"
                       type="button"
-                      aria-label="Ayuda sobre formatos de feed"
-                      data-tooltip="Activo: el Planner puede elegir post o carrousel segun la idea. Inactivo: prioriza solo posts de una placa, salvo pedido manual explicito."
+                      aria-label="About feed formats"
+                      data-tooltip="On: Planner can choose a post or carousel to suit the idea. Off: use single-image posts unless explicitly requested otherwise."
                     >
                       ?
                     </button>
                   </div>
                   <strong>
                     {inferCarouselEnabled(form.plannerCriterioFormato)
-                      ? "Posts + carrouseles"
-                      : "Solo posts"}
+                      ? "Posts + carousels"
+                      : "Posts only"}
                   </strong>
                 </div>
                 <label className="config-switch">
@@ -291,7 +291,7 @@ export function ConfiguracionEditorialPanel({
                 </label>
               </div>
               <label className="client-field">
-                <span className="client-field-label">Historias</span>
+                <span className="client-field-label">Stories</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.plannerCriterioHistorias}
@@ -301,14 +301,14 @@ export function ConfiguracionEditorialPanel({
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Extra Planner</span>
+                <span className="client-field-label">Additional Planner instructions</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.instruccionesExtraPlanner}
                   onChange={(event) =>
                     updateField("instruccionesExtraPlanner", event.target.value)
                   }
-                  placeholder="Ajuste puntual de planificacion"
+                  placeholder="Specific planning instructions"
                 />
               </label>
             </div>
@@ -318,7 +318,7 @@ export function ConfiguracionEditorialPanel({
             <div className="panel-head">
               <div>
                 <p className="eyebrow">Writer</p>
-                <h2>Draft y caption</h2>
+                <h2>Draft and caption</h2>
               </div>
             </div>
             <div className="config-field-stack">
@@ -343,14 +343,14 @@ export function ConfiguracionEditorialPanel({
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Extra Writer</span>
+                <span className="client-field-label">Additional Writer instructions</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.instruccionesExtraWriter}
                   onChange={(event) =>
                     updateField("instruccionesExtraWriter", event.target.value)
                   }
-                  placeholder="Ajuste puntual de redaccion"
+                  placeholder="Specific writing instructions"
                 />
               </label>
             </div>
@@ -360,12 +360,12 @@ export function ConfiguracionEditorialPanel({
             <div className="panel-head">
               <div>
                 <p className="eyebrow">Story Adapter</p>
-                <h2>Historias</h2>
+                <h2>Stories</h2>
               </div>
             </div>
             <div className="config-field-stack">
               <label className="client-field">
-                <span className="client-field-label">Estructura</span>
+                <span className="client-field-label">Structure</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.storyEstructura}
@@ -375,14 +375,14 @@ export function ConfiguracionEditorialPanel({
                 />
               </label>
               <label className="client-field">
-                <span className="client-field-label">Extra Story</span>
+                <span className="client-field-label">Additional Story instructions</span>
                 <textarea
                   className="field field-textarea field-textarea-compact"
                   value={form.instruccionesExtraStory}
                   onChange={(event) =>
                     updateField("instruccionesExtraStory", event.target.value)
                   }
-                  placeholder="Ajuste puntual de historias"
+                  placeholder="Specific story instructions"
                 />
               </label>
             </div>
@@ -396,14 +396,14 @@ export function ConfiguracionEditorialPanel({
             disabled={actionBusy === "save"}
             onClick={restoreDefaults}
           >
-            Restaurar base
+            Restore defaults
           </button>
           <button
             className="action-button"
             type="submit"
             disabled={!requiredFieldsComplete || actionBusy === "save"}
           >
-            {actionBusy === "save" ? "Guardando..." : "Guardar configuracion"}
+            {actionBusy === "save" ? "Saving..." : "Save settings"}
           </button>
         </section>
       </form>
@@ -411,7 +411,7 @@ export function ConfiguracionEditorialPanel({
       {actionOutcome ? (
         <aside className={`console-console tone-${actionOutcome.tone}`}>
           <div className="console-head">
-            <p className="eyebrow">Ultima accion</p>
+            <p className="eyebrow">Latest action</p>
             <strong>{actionOutcome.title}</strong>
           </div>
           <pre>{actionOutcome.detail}</pre>

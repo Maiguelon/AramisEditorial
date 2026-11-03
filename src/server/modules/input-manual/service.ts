@@ -49,7 +49,7 @@ export class InputManualValidationError extends Error {
 function readRequiredPositiveInt(value: unknown, fieldName: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
     throw new InputManualValidationError(
-      `El campo '${fieldName}' debe ser un entero positivo.`,
+      `The field '${fieldName}' must be a positive integer.`,
     );
   }
 
@@ -66,7 +66,7 @@ function readOptionalPositiveInt(value: unknown, fieldName: string) {
 
 function readRequiredString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new InputManualValidationError(`El campo '${fieldName}' es obligatorio.`);
+    throw new InputManualValidationError(`The field '${fieldName}' is required.`);
   }
 
   return value.trim();
@@ -79,7 +79,7 @@ function readOptionalBoolean(value: unknown, fieldName: string) {
 
   if (typeof value !== "boolean") {
     throw new InputManualValidationError(
-      `El campo '${fieldName}' debe ser boolean.`,
+      `The field '${fieldName}' must be a boolean.`,
     );
   }
 
@@ -89,7 +89,7 @@ function readOptionalBoolean(value: unknown, fieldName: string) {
 function parseDateString(value: unknown, fieldName: string) {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new InputManualValidationError(
-      `El campo '${fieldName}' es obligatorio y debe ser una fecha ISO.`,
+      `The field '${fieldName}' is required and must be an ISO date.`,
     );
   }
 
@@ -97,7 +97,7 @@ function parseDateString(value: unknown, fieldName: string) {
 
   if (Number.isNaN(parsed.getTime())) {
     throw new InputManualValidationError(
-      `El campo '${fieldName}' debe ser una fecha valida.`,
+      `The field '${fieldName}' must be a valid date.`,
     );
   }
 
@@ -112,7 +112,7 @@ function normalizeDateOnly(date: Date) {
 
 function parseTipoInput(value: unknown): InputManualTipo {
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new InputManualValidationError("El campo 'tipoInput' es obligatorio.");
+    throw new InputManualValidationError("The field 'tipoInput' is required.");
   }
 
   const normalized = value.trim().toLowerCase();
@@ -124,7 +124,7 @@ function parseTipoInput(value: unknown): InputManualTipo {
     normalized !== "bloquear"
   ) {
     throw new InputManualValidationError(
-      "El campo 'tipoInput' debe ser uno de: agregar, modificar, reemplazar, bloquear.",
+      "The field 'tipoInput' must be one of: agregar, modificar, reemplazar, bloquear.",
     );
   }
 
@@ -148,7 +148,7 @@ function parseBooleanQueryParam(
   }
 
   throw new InputManualValidationError(
-    `El query param '${fieldName}' debe ser 'true' o 'false'.`,
+    `The query parameter '${fieldName}' must be 'true' or 'false'.`,
   );
 }
 
@@ -177,7 +177,7 @@ function toInputManualListItem(
 
 export function parseCreateInputManualInput(raw: unknown): CreateInputManualInput {
   if (typeof raw !== "object" || raw == null || Array.isArray(raw)) {
-    throw new InputManualValidationError("El body debe ser un objeto JSON.");
+    throw new InputManualValidationError("The request body must be a JSON object.");
   }
 
   const input = raw as Record<string, unknown>;
@@ -206,7 +206,7 @@ export function parseListInputsManualesFilters(
 
     if (!Number.isInteger(idCliente) || idCliente <= 0) {
       throw new InputManualValidationError(
-        "El query param 'idCliente' debe ser un entero positivo.",
+        "The query parameter 'idCliente' must be a positive integer.",
       );
     }
 
@@ -218,7 +218,7 @@ export function parseListInputsManualesFilters(
 
     if (!Number.isInteger(idPeriodo) || idPeriodo <= 0) {
       throw new InputManualValidationError(
-        "El query param 'idPeriodo' debe ser un entero positivo.",
+        "The query parameter 'idPeriodo' must be a positive integer.",
       );
     }
 
@@ -241,7 +241,7 @@ async function assertClienteExists(idCliente: number) {
   });
 
   if (!cliente) {
-    throw new InputManualValidationError("El cliente indicado no existe.");
+    throw new InputManualValidationError("The selected client does not exist.");
   }
 }
 
@@ -266,12 +266,12 @@ async function assertPeriodoBelongsToCliente(
   });
 
   if (!periodo) {
-    throw new InputManualValidationError("El periodo editorial indicado no existe.");
+    throw new InputManualValidationError("The selected editorial period does not exist.");
   }
 
   if (periodo.planComercial.cliente.idCliente !== idCliente) {
     throw new InputManualValidationError(
-      "El periodo editorial indicado no pertenece al cliente informado.",
+      "The selected editorial period does not belong to this client.",
     );
   }
 }

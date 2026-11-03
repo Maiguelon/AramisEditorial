@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     console.error("Error listing piezas de contenido", error);
 
     return NextResponse.json(
-      { error: "No se pudieron listar las piezas de contenido." },
+      { error: "Could not load content pieces." },
       { status: 500 },
     );
   }
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     console.error("Error creating pieza de contenido", error);
 
     return NextResponse.json(
-      { error: "No se pudo crear la pieza de contenido." },
+      { error: "Could not create the content piece." },
       { status: 500 },
     );
   }

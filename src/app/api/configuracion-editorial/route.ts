@@ -29,7 +29,7 @@ export async function PUT(request: Request) {
     console.error("Error updating editorial configuration", error);
 
     return NextResponse.json(
-      { error: "No se pudo guardar la configuracion editorial." },
+      { error: "Could not save editorial settings." },
       { status: 500 },
     );
   }
