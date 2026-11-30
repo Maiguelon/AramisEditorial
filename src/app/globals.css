@@ -1965,6 +1965,12 @@ button.review-period-card:hover {
   grid-column: 1 / -1;
 }
 
+.client-guidelines-error {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
 .client-field {
   display: grid;
   gap: 6px;

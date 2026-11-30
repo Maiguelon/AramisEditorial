@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { AppTabs } from "@/components/app-tabs";
+import {
+  clientGuidelinesError,
+  readClientGuidelines,
+} from "@/components/client-guidelines-form";
 import { formatIndustryLabel } from "@/lib/ui-labels";
 import type { ClienteListItem } from "@/server/modules/cliente";
 import type { PlanComercialListItem } from "@/server/modules/plan-comercial";
@@ -58,6 +62,7 @@ export function ClientesHub({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionOutcome, setActionOutcome] = useState<ActionOutcome | null>(null);
+  const [showGuidelinesError, setShowGuidelinesError] = useState(false);
   const [clientQuery, setClientQuery] = useState("");
   const [clientRubroFilter, setClientRubroFilter] = useState("todos");
   const [clientStatusFilter, setClientStatusFilter] = useState<
@@ -174,26 +179,22 @@ export function ClientesHub({
 
   async function handleCreateCliente(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setActionBusy("cliente");
     setActionOutcome(null);
+    const guidelines = readClientGuidelines(clienteForm);
+    setShowGuidelinesError(!guidelines.valid);
 
+    if (!guidelines.valid) {
+      return;
+    }
+
+    setActionBusy("cliente");
     const payload = {
       nombre: clienteForm.nombre,
       rubro: clienteForm.rubro,
       notasGenerales: clienteForm.notasGenerales || null,
       notasEstrategicas: clienteForm.notasEstrategicas || null,
       activo: clienteForm.activo,
-      lineamiento:
-        clienteForm.tono.trim() &&
-        clienteForm.temas.trim() &&
-        clienteForm.audiencia.trim()
-          ? {
-              tono: clienteForm.tono,
-              temas: clienteForm.temas,
-              audiencia: clienteForm.audiencia,
-              aEvitar: clienteForm.aEvitar || null,
-            }
-          : undefined,
+      lineamiento: guidelines.lineamiento,
     };
 
     try {
@@ -451,6 +452,11 @@ export function ClientesHub({
               />
               <span>Active client</span>
             </label>
+            {showGuidelinesError ? (
+              <p className="client-guidelines-error" role="alert">
+                {clientGuidelinesError}
+              </p>
+            ) : null}
             <button
               className="action-button"
               type="submit"

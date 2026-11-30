@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
 import { AppTabs } from "@/components/app-tabs";
+import {
+  clientGuidelinesError,
+  readClientGuidelines,
+} from "@/components/client-guidelines-form";
 import { formatIndustryLabel, formatStatusLabel } from "@/lib/ui-labels";
 import type { ClienteListItem } from "@/server/modules/cliente";
 import type { PeriodoEditorialListItem } from "@/server/modules/periodo-editorial";
@@ -86,6 +90,7 @@ export function ClienteFicha({
   const piecesRequest = useRef<AbortController | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionOutcome, setActionOutcome] = useState<ActionOutcome | null>(null);
+  const [showGuidelinesError, setShowGuidelinesError] = useState(false);
   const [infoRubroMode, setInfoRubroMode] = useState<"existing" | "new">(
     "existing",
   );
@@ -205,9 +210,15 @@ export function ClienteFicha({
 
   async function handleUpdateCliente(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setActionBusy("info");
     setActionOutcome(null);
+    const guidelines = readClientGuidelines(infoForm, cliente.lineamiento != null);
+    setShowGuidelinesError(!guidelines.valid);
 
+    if (!guidelines.valid) {
+      return;
+    }
+
+    setActionBusy("info");
     const payload = {
       nombre: infoForm.nombre,
       rubro: infoForm.rubro,
@@ -217,15 +228,7 @@ export function ClienteFicha({
       bloqueCierreCaption: infoForm.bloqueCierreCaption || null,
       datosContacto: infoForm.datosContacto || null,
       activo: infoForm.activo,
-      lineamiento:
-        infoForm.tono.trim() && infoForm.temas.trim() && infoForm.audiencia.trim()
-          ? {
-              tono: infoForm.tono,
-              temas: infoForm.temas,
-              audiencia: infoForm.audiencia,
-              aEvitar: infoForm.aEvitar || null,
-            }
-          : undefined,
+      lineamiento: guidelines.lineamiento,
     };
 
     try {
@@ -716,6 +719,11 @@ export function ClienteFicha({
                 />
                 <span>Active client</span>
               </label>
+              {showGuidelinesError ? (
+                <p className="client-guidelines-error" role="alert">
+                  {clientGuidelinesError}
+                </p>
+              ) : null}
               <button
                 className="action-button"
                 type="submit"
