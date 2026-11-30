@@ -161,9 +161,9 @@ function parseWriterReviseResult(raw: unknown): WriterReviseResult {
   const draft = readOptionalNullableString(result.draft, "draft");
   const caption = readOptionalNullableString(result.caption, "caption");
 
-  if (draft === undefined && caption === undefined) {
+  if (draft == null && caption == null) {
     throw new WriterContractError(
-      "The mode 'revise' requires at least one of: draft or caption.",
+      "The mode 'revise' requires a non-empty draft or caption.",
     );
   }
 
@@ -546,7 +546,7 @@ function buildWriterResponseSchema(mode: WriterMode) {
   return {
     type: "object",
     additionalProperties: false,
-    required: ["revisionSummary"],
+    required: ["draft", "caption", "revisionSummary"],
     properties: {
       draft: {
         anyOf: [{ type: "string" }, { type: "null" }],
@@ -600,9 +600,9 @@ function buildWriterDeveloperInstructions(
             "- Si cliente.bloqueCierreCaption no existe pero cliente.datosContacto si, puedes usarlo solo si suma al cierre.",
           ]
         : [
-            "- Devolve revisionSummary y solo los campos que realmente deban cambiar.",
-            "- Si draft no necesita cambios, omiti draft.",
-            "- Si caption no necesita cambios, omiti caption.",
+            "- Devolve revisionSummary, draft y caption. Al menos uno entre draft y caption debe contener la revision.",
+            "- Si draft no necesita cambios, devolve null en draft.",
+            "- Si caption no necesita cambios, devolve null en caption.",
             "- Si ajustas draft, mantenelo corto y teleprompter-friendly.",
             "- Si ajustas draft, respeta el formateo fijo por tipo de pieza: carousel con Slide 1/2 y dos saltos entre slides; reel con frases separadas por dos saltos; post sin slides.",
             "- Si ajustas caption, evita redundancia con el draft y respeta el bloque de cierre si existe.",
