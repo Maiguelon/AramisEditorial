@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { AppTabs } from "@/components/app-tabs";
 import { formatIndustryLabel, formatStatusLabel } from "@/lib/ui-labels";
@@ -82,6 +82,8 @@ export function ClienteFicha({
   );
   const [piezas, setPiezas] = useState(initialPiezas);
   const [piecesLoading, setPiecesLoading] = useState(false);
+  const [piecesLoadError, setPiecesLoadError] = useState<string | null>(null);
+  const piecesRequest = useRef<AbortController | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionOutcome, setActionOutcome] = useState<ActionOutcome | null>(null);
   const [infoRubroMode, setInfoRubroMode] = useState<"existing" | "new">(
@@ -171,21 +173,33 @@ export function ClienteFicha({
     return nextRubros;
   }
 
-  async function refreshPieces(periodoId: number | null) {
-    if (periodoId == null) {
-      setPiezas([]);
-      return;
-    }
+  async function refreshPieces(periodoId: number) {
+    piecesRequest.current?.abort();
+    const request = new AbortController();
+    piecesRequest.current = request;
 
+    setPiezas([]);
+    setPiecesLoadError(null);
     setPiecesLoading(true);
 
     try {
       const nextPieces = await fetchJson<PiezaContenidoListItem[]>(
         `/api/piezas-contenido?idPeriodo=${periodoId}`,
+        { signal: request.signal },
       );
-      setPiezas(nextPieces);
+      if (!request.signal.aborted) {
+        setPiezas(nextPieces);
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setPiecesLoadError(
+          error instanceof Error ? error.message : "An unexpected error occurred.",
+        );
+      }
     } finally {
-      setPiecesLoading(false);
+      if (!request.signal.aborted) {
+        setPiecesLoading(false);
+      }
     }
   }
 
@@ -351,7 +365,7 @@ export function ClienteFicha({
         },
       );
 
-      const nextPeriodos = await refreshPeriodos();
+      await refreshPeriodos();
       setSelectedPeriodoId(result.idPeriodo);
       setRetroPieceForm((current) => ({
         ...current,
@@ -424,7 +438,6 @@ export function ClienteFicha({
       );
 
       setSelectedPeriodoId(idPeriodo);
-      await refreshPieces(idPeriodo);
       setRetroPieceForm({
         idPeriodo: String(idPeriodo),
         tipoPieza: "post",
@@ -436,6 +449,7 @@ export function ClienteFicha({
         historias: "",
         notasInternas: "",
       });
+      await refreshPieces(idPeriodo);
       setActionOutcome({
         title: "Existing content saved",
         detail: `${result.tituloTrabajo} was added to the selected period.`,
@@ -1190,11 +1204,27 @@ export function ClienteFicha({
               </div>
             </article>
           ))}
-          {piezas.length === 0 ? (
+          {piecesLoadError ? (
+            <div className="empty-state" role="alert">
+              <strong>Could not load content.</strong>
+              <p>{piecesLoadError}</p>
+              {selectedPeriodo ? (
+                <button
+                  className="mini-action"
+                  type="button"
+                  onClick={() => void refreshPieces(selectedPeriodo.idPeriodo)}
+                >
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          ) : piecesLoading ? (
+            <div className="empty-state" role="status">
+              <strong>Loading content...</strong>
+            </div>
+          ) : piezas.length === 0 ? (
             <div className="empty-state">
-              <strong>
-                {piecesLoading ? "Loading content..." : "No content yet."}
-              </strong>
+              <strong>No content yet.</strong>
               <p>Use the existing content form to add content to this period.</p>
             </div>
           ) : null}
