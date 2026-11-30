@@ -1901,6 +1901,7 @@ export async function applyPlannerResult(
     await loadPlannerManualInput(tx, normalizedInput, periodo.idCliente);
 
     const referencedPieceIds = new Set<number>();
+    const retiringPieceIds: number[] = [];
     for (const operation of normalizedResult.operations) {
       const id =
         operation.action === "create_piece"
@@ -1908,6 +1909,9 @@ export async function applyPlannerResult(
           : operation.pieceId;
       if (id != null) {
         referencedPieceIds.add(id);
+      }
+      if (operation.action === "mark_discarded" || operation.action === "mark_rescheduled") {
+        retiringPieceIds.push(operation.pieceId);
       }
     }
 
@@ -1936,6 +1940,7 @@ export async function applyPlannerResult(
             where: {
               idPeriodo: normalizedInput.idPeriodo,
               tituloTrabajo: operation.tituloTrabajo,
+              idPieza: { notIn: retiringPieceIds },
               idEstadoPieza: { notIn: [discardedStateId, rescheduledStateId] },
             },
             select: {
