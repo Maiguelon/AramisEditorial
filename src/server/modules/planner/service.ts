@@ -1905,6 +1905,13 @@ export async function applyPlannerResult(
   }
 
   const { touchedPieceIds, storyTargetPieceIds } = await prisma.$transaction(async (tx) => {
+    // Keep the find-or-create check consistent across concurrent applies for this period.
+    await tx.$queryRaw`
+      SELECT id_periodo FROM periodo_editorial
+      WHERE id_periodo = ${normalizedInput.idPeriodo}
+      FOR UPDATE
+    `;
+
     const ids = new Set<number>();
     const storyIds = new Set<number>();
 
@@ -1915,6 +1922,7 @@ export async function applyPlannerResult(
             where: {
               idPeriodo: normalizedInput.idPeriodo,
               tituloTrabajo: operation.tituloTrabajo,
+              idEstadoPieza: { notIn: [discardedStateId, rescheduledStateId] },
             },
             select: {
               idPieza: true,
