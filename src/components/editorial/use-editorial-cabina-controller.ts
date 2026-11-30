@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { buildPeriodPieceMixTargetObservation } from "@/lib/period-piece-target";
 import type {
@@ -19,7 +19,6 @@ import type { PeriodoEditorialListItem } from "@/server/modules/periodo-editoria
 
 import {
   buildTaskForm,
-  summarizePayload,
   type ActionOutcome,
   type EditorialCabinaProps,
   type RegenerationField,
@@ -340,6 +339,8 @@ export function useEditorialCabinaController({
   );
   const [piezas, setPiezas] = useState<PiezaContenidoListItem[]>(initialPiezas);
   const [piecesLoading, setPiecesLoading] = useState(false);
+  const periodVersion = useRef(0);
+  const taskVersion = useRef(0);
 
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionOutcome, setActionOutcome] = useState<ActionOutcome | null>(null);
@@ -440,6 +441,7 @@ export function useEditorialCabinaController({
       : null;
 
   function selectTask(task: Pick<PendingPiezaTaskItem, "idPieza" | keyof TaskFormState> | null) {
+    taskVersion.current += 1;
     setSelectedTaskId(task?.idPieza ?? null);
     setTaskForm(buildTaskForm(task));
     setRegenFieldOpen(null);
@@ -540,23 +542,27 @@ export function useEditorialCabinaController({
   async function refreshPieces(periodId: number | null) {
     if (periodId == null) {
       setPiezas([]);
+      setPiecesLoading(false);
       return [];
     }
 
+    const version = periodVersion.current;
     setPiecesLoading(true);
 
     try {
       const nextPieces = await requestJson<PiezaContenidoListItem[]>(
         `/api/piezas-contenido?idPeriodo=${periodId}`,
       );
+      if (version !== periodVersion.current) return null;
       setPiezas(nextPieces);
       return nextPieces;
     } finally {
-      setPiecesLoading(false);
+      if (version === periodVersion.current) setPiecesLoading(false);
     }
   }
 
   async function handlePeriodoChange(nextPeriodoId: number | null) {
+    const version = ++periodVersion.current;
     setSelectedPeriodoId(nextPeriodoId);
     setPiezas([]);
     setRebuildProposal(null);
@@ -571,12 +577,14 @@ export function useEditorialCabinaController({
     selectTask(null);
     try {
       const nextPieces = await refreshPieces(nextPeriodoId);
+      if (!nextPieces || version !== periodVersion.current) return;
       selectTask(
         nextPieces.find((piece) => isPendingReview(piece.estado.estado)) ??
           nextPieces.find((piece) => isVisiblePeriodPieceState(piece.estado.estado)) ??
           null,
       );
     } catch (error) {
+      if (version !== periodVersion.current) return;
       setActionOutcome({
         title: "Could not load period content",
         detail: error instanceof Error ? error.message : "An unexpected error occurred.",
@@ -643,6 +651,7 @@ export function useEditorialCabinaController({
     const currentOperation = rebuildProposal?.operations[index] ?? null;
 
     if (
+      actionBusy || regenBusyField ||
       targetPeriodoId == null ||
       rebuildProposal == null ||
       currentOperation == null ||
@@ -652,6 +661,7 @@ export function useEditorialCabinaController({
       return;
     }
 
+    const version = periodVersion.current;
     setActionBusy("rebuild-operation-regenerate");
     setRebuildOperationBusyIndex(index);
     setActionOutcome(null);
@@ -674,6 +684,7 @@ export function useEditorialCabinaController({
         }),
       });
 
+      if (version !== periodVersion.current) return;
       if (!body.result) {
         throw new Error("Planner did not return a usable variation.");
       }
@@ -719,6 +730,7 @@ export function useEditorialCabinaController({
         tone: "success",
       });
     } catch (error) {
+      if (version !== periodVersion.current) return;
       setActionOutcome({
         title: "Could not regenerate planned piece",
         detail:
@@ -732,7 +744,7 @@ export function useEditorialCabinaController({
   }
 
   async function createPeriodo() {
-    if (createPeriodPlanId == null || createPeriodStartDate.trim().length === 0) {
+    if (actionBusy || regenBusyField || createPeriodPlanId == null || !createPeriodStartDate.trim()) {
       return;
     }
 
@@ -789,6 +801,7 @@ export function useEditorialCabinaController({
           ...current.filter((item) => item.idPeriodo !== periodo.idPeriodo),
         ]),
       );
+      periodVersion.current += 1;
       setSelectedPeriodoId(periodo.idPeriodo);
       setPiezas([]);
       selectTask(null);
@@ -826,11 +839,13 @@ export function useEditorialCabinaController({
   }
 
   async function savePendingTask(nextEstado?: "draft" | "lista_interna") {
-    if (!selectedTask) {
+    if (actionBusy || regenBusyField || !selectedTask) {
       return;
     }
 
     const isApproval = nextEstado === "lista_interna";
+    const selectedPeriodVersion = periodVersion.current;
+    const selectedTaskVersion = taskVersion.current;
     setActionBusy(isApproval ? "task-approve" : "task-save");
     setActionOutcome(null);
     const payload = {
@@ -856,22 +871,28 @@ export function useEditorialCabinaController({
       );
 
       const [nextPieces] = await Promise.all([
-        refreshPieces(selectedTask.periodo.idPeriodo),
+        selectedPeriodVersion === periodVersion.current
+          ? refreshPieces(selectedTask.periodo.idPeriodo)
+          : null,
         refreshReviewSnapshot(),
       ]);
+      if (!nextPieces || selectedPeriodVersion !== periodVersion.current) return;
       const savedIndex = nextPieces.findIndex((piece) => piece.idPieza === selectedTask.idPieza);
       const nextPendingPiece = isApproval
         ? [...nextPieces.slice(savedIndex + 1), ...nextPieces.slice(0, savedIndex + 1)]
             .find((piece) => isPendingReview(piece.estado.estado))
         : undefined;
-      selectTask(nextPendingPiece ?? nextPieces[savedIndex] ?? null);
+      const stillSelected = selectedTaskVersion === taskVersion.current;
+      if (stillSelected) selectTask(nextPendingPiece ?? nextPieces[savedIndex] ?? null);
 
       setActionOutcome({
         title: isApproval ? "Task approved internally" : "Task saved",
         detail: isApproval
-          ? nextPendingPiece != null
-            ? "The piece is ready internally. The next task is now selected."
-            : "The piece is ready internally. There are no remaining tasks in this period."
+          ? nextPendingPiece == null
+            ? "The piece is ready internally. There are no remaining tasks in this period."
+            : stillSelected
+              ? "The piece is ready internally. The next task is now selected."
+              : "The piece is ready internally."
           : `Saved changes to ${body.tituloTrabajo}.`,
         tone: "success",
       });
@@ -888,10 +909,11 @@ export function useEditorialCabinaController({
   }
 
   async function regenerateField(field: RegenerationField) {
-    if (!selectedTask) {
+    if (actionBusy || regenBusyField || !selectedTask) {
       return;
     }
 
+    const version = taskVersion.current;
     setRegenBusyField(field);
     setActionOutcome(null);
 
@@ -909,6 +931,7 @@ export function useEditorialCabinaController({
             ...(regenPrompt.trim() ? { instructions: regenPrompt.trim() } : {}),
           }),
         });
+        if (version !== taskVersion.current) return;
         const nextValue =
           field === "draft" ? body.result?.draft : body.result?.caption;
 
@@ -933,6 +956,7 @@ export function useEditorialCabinaController({
             }),
           },
         );
+        if (version !== taskVersion.current) return;
         const nextValue = body.result?.historias;
 
         if (!nextValue) {
@@ -951,6 +975,7 @@ export function useEditorialCabinaController({
       });
       closeRegenerationField();
     } catch (error) {
+      if (version !== taskVersion.current) return;
       setActionOutcome({
         title: "Could not regenerate content",
         detail:
@@ -963,11 +988,12 @@ export function useEditorialCabinaController({
   }
 
   async function recreatePiece() {
-    if (!selectedTask || !recreatePiecePrompt.trim()) {
+    if (actionBusy || regenBusyField || !selectedTask || !recreatePiecePrompt.trim()) {
       return;
     }
 
     const instructions = recreatePiecePrompt.trim();
+    const version = taskVersion.current;
 
     setActionBusy("piece-recreate");
     setActionOutcome(null);
@@ -1012,6 +1038,7 @@ export function useEditorialCabinaController({
         }),
       ]);
 
+      if (version !== taskVersion.current) return;
       const nextDraft = draftBody.result?.draft;
       const nextCaption = captionBody.result?.caption;
       const nextHistorias = storyBody.result?.historias;
@@ -1033,6 +1060,7 @@ export function useEditorialCabinaController({
         tone: "success",
       });
     } catch (error) {
+      if (version !== taskVersion.current) return;
       setActionOutcome({
         title: "Could not recreate piece",
         detail:
@@ -1045,10 +1073,11 @@ export function useEditorialCabinaController({
   }
 
   async function previewRebuildPeriodo() {
-    if (selectedPeriodoId == null || !rebuildPrompt.trim()) {
+    if (actionBusy || regenBusyField || selectedPeriodoId == null || !rebuildPrompt.trim()) {
       return;
     }
 
+    const version = periodVersion.current;
     setActionBusy("rebuild-preview");
     setActionOutcome(null);
 
@@ -1066,6 +1095,7 @@ export function useEditorialCabinaController({
         }),
       });
 
+      if (version !== periodVersion.current) return;
       if (!body.result) {
         throw new Error("Could not generate a proposal for this period.");
       }
@@ -1083,6 +1113,7 @@ export function useEditorialCabinaController({
         tone: "success",
       });
     } catch (error) {
+      if (version !== periodVersion.current) return;
       setActionOutcome({
         title: "Could not generate proposal",
         detail:
@@ -1096,6 +1127,7 @@ export function useEditorialCabinaController({
 
   async function applyRebuildPeriodo() {
     if (
+      actionBusy || regenBusyField ||
       rebuildProposal == null ||
       rebuildTargetPeriodoId == null ||
       rebuildPrompt.trim().length === 0
@@ -1103,6 +1135,7 @@ export function useEditorialCabinaController({
       return;
     }
 
+    const version = periodVersion.current;
     setActionBusy("rebuild-apply");
     setActionOutcome(null);
 
@@ -1131,8 +1164,9 @@ export function useEditorialCabinaController({
 
       const [, nextPieces] = await Promise.all([
         refreshReviewSnapshot(),
-        refreshPieces(rebuildTargetPeriodoId),
+        version === periodVersion.current ? refreshPieces(rebuildTargetPeriodoId) : null,
       ]);
+      if (!nextPieces || version !== periodVersion.current) return;
       const previousIds = new Set(piezas.map((piece) => piece.idPieza));
       const affectedIds = new Set(execution.pieces.map((piece) => piece.idPieza));
       const visible = nextPieces.filter((piece) => isVisiblePeriodPieceState(piece.estado.estado));
@@ -1143,7 +1177,6 @@ export function useEditorialCabinaController({
           visible[0] ??
           null,
       );
-      setSelectedPeriodoId(rebuildTargetPeriodoId);
       setRebuildProposal(null);
       setRebuildStorySelections({});
       setEditingRebuildOperationIndex(null);
@@ -1168,6 +1201,7 @@ export function useEditorialCabinaController({
         tone: "success",
       });
     } catch (error) {
+      if (version !== periodVersion.current) return;
       setActionOutcome({
         title: "Could not apply proposal",
         detail:

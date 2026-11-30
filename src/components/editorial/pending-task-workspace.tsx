@@ -358,6 +358,7 @@ export function PendingTaskWorkspace({
 }: PendingTaskWorkspaceProps) {
   const periodPieceLabels = buildPieceLabels(periodPieces);
   const selectedTaskLabels = buildPieceLabels(selectedPeriodTasks);
+  const workInProgress = actionBusy != null || regenBusyField != null;
 
   return (
     <section className="panel pending-workspace">
@@ -370,7 +371,7 @@ export function PendingTaskWorkspace({
           <button
             className="mini-action workspace-period-action"
             type="button"
-            disabled={!hasSelectedPeriodo}
+            disabled={!hasSelectedPeriodo || workInProgress}
             onClick={onToggleRebuildComposer}
           >
             {rebuildComposerOpen
@@ -446,7 +447,7 @@ export function PendingTaskWorkspace({
                   className="mini-action mini-action-primary"
                   type="button"
                   disabled={
-                    !rebuildPrompt.trim() || actionBusy === "rebuild-preview"
+                    !rebuildPrompt.trim() || workInProgress
                   }
                   onClick={onPreviewRebuild}
                 >
@@ -458,10 +459,7 @@ export function PendingTaskWorkspace({
                 <button
                   className="mini-action mini-action-primary"
                   type="button"
-                  disabled={
-                    actionBusy === "rebuild-apply" ||
-                    actionBusy === "rebuild-operation-regenerate"
-                  }
+                  disabled={workInProgress}
                   onClick={onApplyRebuild}
                 >
                   {actionBusy === "rebuild-apply"
@@ -629,6 +627,7 @@ export function PendingTaskWorkspace({
                 <button
                   className="mini-action"
                   type="button"
+                  disabled={workInProgress}
                   onClick={() => onToggleRegenerationField("draft")}
                 >
                   Regenerate
@@ -658,6 +657,7 @@ export function PendingTaskWorkspace({
                 <button
                   className="mini-action"
                   type="button"
+                  disabled={workInProgress}
                   onClick={() => onToggleRegenerationField("historias")}
                 >
                   Regenerate
@@ -692,6 +692,7 @@ export function PendingTaskWorkspace({
                 <button
                   className="mini-action"
                   type="button"
+                  disabled={workInProgress}
                   onClick={() => onToggleRegenerationField("caption")}
                 >
                   Regenerate
@@ -759,7 +760,7 @@ export function PendingTaskWorkspace({
                     type="button"
                     disabled={
                       !recreatePiecePrompt.trim() ||
-                      actionBusy === "piece-recreate"
+                      workInProgress
                     }
                     onClick={onRecreatePiece}
                   >
@@ -775,11 +776,7 @@ export function PendingTaskWorkspace({
               <button
                 className="action-button secondary-action"
                 type="button"
-                disabled={
-                  actionBusy === "task-save" ||
-                  actionBusy === "task-approve" ||
-                  actionBusy === "piece-recreate"
-                }
+                disabled={workInProgress}
                 onClick={onToggleRecreatePieceComposer}
               >
                 {recreatePieceOpen ? "Close replanning" : "Recreate piece"}
@@ -787,11 +784,7 @@ export function PendingTaskWorkspace({
               <button
                 className="action-button"
                 type="button"
-                disabled={
-                  actionBusy === "task-save" ||
-                  actionBusy === "task-approve" ||
-                  actionBusy === "piece-recreate"
-                }
+                disabled={workInProgress}
                 onClick={() => onSaveTask("lista_interna")}
               >
                 {actionBusy === "task-approve" ? "Approving..." : "Approve"}
@@ -799,11 +792,7 @@ export function PendingTaskWorkspace({
               <button
                 className="action-button secondary-action"
                 type="button"
-                disabled={
-                  actionBusy === "task-save" ||
-                  actionBusy === "task-approve" ||
-                  actionBusy === "piece-recreate"
-                }
+                disabled={workInProgress}
                 onClick={() => onSaveTask()}
               >
                 {actionBusy === "task-save" ? "Saving..." : "Save iteration"}

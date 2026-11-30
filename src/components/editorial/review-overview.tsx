@@ -170,7 +170,7 @@ export function ReviewOverview({
             <button
               className="mini-action"
               type="button"
-              disabled={activePlans.length === 0}
+              disabled={activePlans.length === 0 || actionBusy != null}
               onClick={onToggleCreatePeriodComposer}
             >
               {createPeriodOpen ? "Close" : "Create period"}
@@ -275,7 +275,7 @@ export function ReviewOverview({
                 disabled={
                   createPeriodPlanId == null ||
                   createPeriodStartDate.trim().length === 0 ||
-                  actionBusy === "period-create"
+                  actionBusy != null
                 }
                 onClick={onCreatePeriod}
               >
