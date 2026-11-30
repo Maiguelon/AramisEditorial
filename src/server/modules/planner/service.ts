@@ -67,6 +67,7 @@ export class PlannerExecutionError extends Error {
 }
 
 const closedPieceStates = new Set(["aprobada", "publicada", "descartada"]);
+const inactivePieceStates = new Set(["descartada", "reprogramada"]);
 
 function readRecord(value: unknown, fieldName: string) {
   if (typeof value !== "object" || value == null || Array.isArray(value)) {
@@ -1380,10 +1381,12 @@ function buildPlannerDeveloperInstructions(
 
 function buildInitialPlanStubResult(context: Awaited<ReturnType<typeof loadPlannerStubContext>>) {
   const { periodo, recentPieces, temas } = context;
-  const existingPieces = periodo.piezas;
+  const hasActivePieces = periodo.piezas.some(
+    (piece) => !inactivePieceStates.has(piece.estadoPieza.estado),
+  );
   const pieceTargets = resolvePiecePlanTargets(periodo);
 
-  if (existingPieces.length > 0) {
+  if (hasActivePieces) {
     return parsePlannerResult({
       summary:
         "Stub deterministico: el periodo ya tiene piezas cargadas, no se proponen nuevas operaciones.",
@@ -2104,8 +2107,7 @@ export async function applyPlannerResult(
 }
 
 const nonHydratablePieceStates = new Set([
-  "descartada",
-  "reprogramada",
+  ...inactivePieceStates,
   "lista_interna",
   "aprobada",
   "publicada",
