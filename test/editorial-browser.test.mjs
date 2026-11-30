@@ -43,12 +43,23 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
   assert.equal(await title.inputValue(), initialPiece.tituloTrabajo);
 
+  const generationError = "Writer could not finish the draft in this test.";
+  await page.route("**/api/planner/apply", async (route) => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.data.writerRuns[0] = {
+      ...payload.data.writerRuns[0], success: false, error: generationError,
+    };
+    await route.fulfill({ response, json: payload });
+  }, { times: 1 });
   await page.getByRole("button", { name: "Replan period", exact: true }).click();
   const [addedPiece] = await applyPlan("Agrega una pieza extra tipo reel.");
   assert.notEqual(addedPiece.idPieza, initialPiece.idPieza);
   assert.equal(await switcher.inputValue(), String(addedPiece.idPieza));
   assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
   assert.equal(await switcher.locator("option").count(), 2);
+  await page.getByText("Plan saved with generation errors", { exact: true }).waitFor();
+  await page.getByText(generationError, { exact: false }).waitFor();
 
   const draft = page.getByPlaceholder("Draft", { exact: true });
   await switcher.selectOption(String(initialPiece.idPieza));

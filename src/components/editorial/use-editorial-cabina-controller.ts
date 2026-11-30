@@ -1191,6 +1191,20 @@ export function useEditorialCabinaController({
         execution.pieces.filter((piece) => isHydratedPieceState(piece.estado)).length;
       const generatedStories =
         execution.storyAdapterRuns?.filter((run) => run.success).length ?? 0;
+      const failedRuns = [
+        ...(execution.writerRuns ?? []),
+        ...(execution.storyAdapterRuns ?? []),
+      ].filter((run) => !run.success);
+
+      if (failedRuns.length > 0) {
+        const error = failedRuns.find((run) => run.error)?.error;
+        setActionOutcome({
+          title: "Plan saved with generation errors",
+          detail: `Content generated for ${hydratedPieces} pieces. Stories generated: ${generatedStories}. Failed runs: ${failedRuns.length}.${error ? `\n${error}` : ""}`,
+          tone: "danger",
+        });
+        return;
+      }
 
       setActionOutcome({
         title: isCreatingPeriodoPlan ? "Plan created" : "Period replanned",
