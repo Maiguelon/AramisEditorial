@@ -482,18 +482,42 @@ function parseMarkRescheduledOperation(
   return operation;
 }
 
-function parsePlannerOperation(raw: unknown, index: number): PlannerOperation {
+function parsePlannerOperation(
+  raw: unknown,
+  index: number,
+  nullMeansUnchanged: boolean,
+): PlannerOperation {
   const operation = readRecord(raw, `operations[${index}]`);
 
   switch (operation.action) {
     case "create_piece":
       return parseCreatePieceOperation(operation, index);
     case "update_piece":
-      return parseUpdatePieceOperation(operation, index);
+      return parseUpdatePieceOperation(
+        nullMeansUnchanged
+          ? {
+              ...operation,
+              idTema: operation.idTema ?? undefined,
+              briefIndicaciones: operation.briefIndicaciones ?? undefined,
+              ordenCalendario: operation.ordenCalendario ?? undefined,
+              fechaPlanificada: operation.fechaPlanificada ?? undefined,
+            }
+          : operation,
+        index,
+      );
     case "mark_discarded":
       return parseMarkDiscardedOperation(operation, index);
     case "mark_rescheduled":
-      return parseMarkRescheduledOperation(operation, index);
+      return parseMarkRescheduledOperation(
+        nullMeansUnchanged
+          ? {
+              ...operation,
+              ordenCalendario: operation.ordenCalendario ?? undefined,
+              fechaPlanificada: operation.fechaPlanificada ?? undefined,
+            }
+          : operation,
+        index,
+      );
     default:
       throw new PlannerContractError(
         `The field 'operations[${index}].action' must be a valid Planner action.`,
@@ -512,7 +536,10 @@ export function parsePlannerRunInput(raw: unknown): PlannerRunInput {
   };
 }
 
-export function parsePlannerResult(raw: unknown): PlannerResult {
+export function parsePlannerResult(
+  raw: unknown,
+  { nullMeansUnchanged = false } = {},
+): PlannerResult {
   const result = readRecord(raw, "plannerResult");
 
   if (!Array.isArray(result.operations)) {
@@ -522,7 +549,7 @@ export function parsePlannerResult(raw: unknown): PlannerResult {
   return {
     summary: readRequiredString(result.summary, "summary"),
     operations: result.operations.map((operation, index) =>
-      parsePlannerOperation(operation, index),
+      parsePlannerOperation(operation, index, nullMeansUnchanged),
     ),
   };
 }
@@ -1364,7 +1391,7 @@ function buildPlannerDeveloperInstructions(
     "- Si requestedInstructions viene informado, usalo como instruccion operativa principal del replan.",
     "- Salvo instruccion en contrario, al menos una pieza del periodo debe apuntar a conversion.",
     "- Si no hay cambios necesarios, devolve operations como array vacio.",
-    "- Cuando un campo opcional no aplique, devolvelo como null en lugar de omitirlo.",
+    "- Cuando un campo opcional no aplique, devolvelo como null en lugar de omitirlo. En update_piece y mark_rescheduled, null conserva el valor existente.",
     "- Para create_piece y update_piece, generateHistorias debe indicar si esa pieza merece adaptacion a historias.",
     "- Marcá generateHistorias=true solo en piezas con buen potencial narrativo, comercial o de prueba social; no lo marques en todas por defecto.",
     "- Evitá generateHistorias=true para piezas tipo story, porque ya nacen como historias.",
@@ -1838,7 +1865,7 @@ export async function runPlannerWithOpenAI(
     );
   }
 
-  return parsePlannerResult(parsedResponse);
+  return parsePlannerResult(parsedResponse, { nullMeansUnchanged: true });
 }
 
 export async function runPlanner(
