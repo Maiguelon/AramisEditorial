@@ -72,7 +72,11 @@ function isHydratedPieceState(estado: string) {
 }
 
 function isVisiblePeriodPieceState(estado: string) {
-  return !new Set(["descartada", "reprogramada"]).has(estado);
+  return estado !== "descartada" && estado !== "reprogramada";
+}
+
+function isPendingReview(estado: string) {
+  return estado === "draft" || estado === "con_cambios";
 }
 
 function canGenerateHistorias(operation: PlannerOperation) {
@@ -376,20 +380,17 @@ export function useEditorialCabinaController({
   const [rebuildTargetPeriodoId, setRebuildTargetPeriodoId] = useState<
     number | null
   >(null);
-  const [pendingTasksState, setPendingTasksState] =
-    useState<PendingPiezaTaskItem[]>(pendingTasks);
   const [pendingPeriodsState, setPendingPeriodsState] =
     useState<PendingReviewPeriodItem[]>(pendingPeriods);
   const [completedPeriodsState, setCompletedPeriodsState] =
     useState<PendingReviewPeriodItem[]>(completedPeriods);
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(
-    pendingTasks[0]?.idPieza ?? null,
-  );
-  const [taskForm, setTaskForm] = useState(() => buildTaskForm(pendingTasks[0] ?? null));
-
-  const pendingSelectedTask =
-    pendingTasksState.find((task) => task.idPieza === selectedTaskId) ??
+  const initialTask =
+    pendingTasks.find((task) => task.periodo.idPeriodo === initialPeriodoId) ??
+    initialPiezas.find((piece) => isVisiblePeriodPieceState(piece.estado.estado)) ??
     null;
+  const [selectedTaskId, setSelectedTaskId] = useState(initialTask?.idPieza ?? null);
+  const [taskForm, setTaskForm] = useState(() => buildTaskForm(initialTask));
+
   const selectedPeriodo =
     periodosState.find((periodo) => periodo.idPeriodo === selectedPeriodoId) ?? null;
   const selectedPendingPeriod =
@@ -398,7 +399,7 @@ export function useEditorialCabinaController({
   const visiblePiezas = piezas.filter((pieza) =>
     isVisiblePeriodPieceState(pieza.estado.estado),
   );
-  const visiblePeriodTasks =
+  const selectedPeriodTasks =
     selectedPeriodo == null
       ? []
       : visiblePiezas.map<PendingPiezaTaskItem>((pieza) => ({
@@ -421,24 +422,14 @@ export function useEditorialCabinaController({
             nombre: selectedPeriodo.planComercial.cliente.nombre,
           },
         }));
-  const effectiveSelectedTask =
-    pendingSelectedTask ??
-    visiblePeriodTasks.find((task) => task.idPieza === selectedTaskId) ??
-    null;
-  const selectedTask = effectiveSelectedTask;
-  const selectedPeriodTasks = selectedPendingPeriod
-    ? visiblePeriodTasks
-    : pendingTasksState.filter(
-        (task) => task.periodo.idPeriodo === selectedPeriodoId,
-      );
+  const selectedTask =
+    selectedPeriodTasks.find((task) => task.idPieza === selectedTaskId) ?? null;
   const isCreatingPeriodoPlan =
-    selectedPeriodo != null && visiblePiezas.length === 0;
+    selectedPeriodo != null && !piecesLoading && visiblePiezas.length === 0;
   const rebuildMode = isCreatingPeriodoPlan ? "initial_plan" : "replan";
-  const selectedTaskIndexInPeriod = effectiveSelectedTask
-    ? selectedPeriodTasks.findIndex(
-        (task) => task.idPieza === effectiveSelectedTask.idPieza,
-      )
-    : -1;
+  const selectedTaskIndexInPeriod = selectedPeriodTasks.findIndex(
+    (task) => task.idPieza === selectedTaskId,
+  );
   const previousTaskInPeriod =
     selectedTaskIndexInPeriod > 0
       ? selectedPeriodTasks[selectedTaskIndexInPeriod - 1]
@@ -448,7 +439,7 @@ export function useEditorialCabinaController({
       ? selectedPeriodTasks[selectedTaskIndexInPeriod + 1] ?? null
       : null;
 
-  function selectTask(task: PendingPiezaTaskItem | null) {
+  function selectTask(task: Pick<PendingPiezaTaskItem, "idPieza" | keyof TaskFormState> | null) {
     setSelectedTaskId(task?.idPieza ?? null);
     setTaskForm(buildTaskForm(task));
     setRegenFieldOpen(null);
@@ -538,50 +529,18 @@ export function useEditorialCabinaController({
     syncCustomPieceCountsWithPlan(nextPlanId);
   }
 
-  async function refreshPendingTasks(preferredTaskId?: number | null) {
+  async function refreshReviewSnapshot() {
     const snapshot = await requestJson<PendingReviewSnapshot>(
       "/api/piezas-contenido/pendientes",
     );
-    const nextTasks = snapshot.pendingTasks;
-
-    setPendingTasksState(nextTasks);
     setPendingPeriodsState(snapshot.pendingPeriods);
     setCompletedPeriodsState(snapshot.completedPeriods);
-
-    if (nextTasks.length === 0) {
-      if (
-        selectedPeriodoId == null ||
-        snapshot.pendingPeriods.some((period) => period.idPeriodo === selectedPeriodoId)
-      ) {
-        selectTask(null);
-      }
-      return;
-    }
-
-    if (
-      selectedPeriodoId != null &&
-      !snapshot.pendingPeriods.some((period) => period.idPeriodo === selectedPeriodoId)
-    ) {
-      return;
-    }
-
-    const nextSelectedTask =
-      (preferredTaskId != null
-        ? nextTasks.find((task) => task.idPieza === preferredTaskId)
-        : null) ??
-      (selectedPeriodoId != null
-        ? nextTasks.find((task) => task.periodo.idPeriodo === selectedPeriodoId)
-        : null) ??
-      nextTasks.find((task) => task.idPieza === selectedTaskId) ??
-      nextTasks[0];
-
-    selectTask(nextSelectedTask);
   }
 
   async function refreshPieces(periodId: number | null) {
     if (periodId == null) {
       setPiezas([]);
-      return;
+      return [];
     }
 
     setPiecesLoading(true);
@@ -591,6 +550,7 @@ export function useEditorialCabinaController({
         `/api/piezas-contenido?idPeriodo=${periodId}`,
       );
       setPiezas(nextPieces);
+      return nextPieces;
     } finally {
       setPiecesLoading(false);
     }
@@ -598,6 +558,7 @@ export function useEditorialCabinaController({
 
   async function handlePeriodoChange(nextPeriodoId: number | null) {
     setSelectedPeriodoId(nextPeriodoId);
+    setPiezas([]);
     setRebuildProposal(null);
     setRebuildStorySelections({});
     setEditingRebuildOperationIndex(null);
@@ -607,13 +568,21 @@ export function useEditorialCabinaController({
     setRebuildComposerOpen(false);
     setRebuildPrompt("");
     setCreatePeriodOpen(false);
-    selectTask(
-      nextPeriodoId == null
-        ? null
-        : pendingTasksState.find((task) => task.periodo.idPeriodo === nextPeriodoId) ??
-            null,
-    );
-    await refreshPieces(nextPeriodoId);
+    selectTask(null);
+    try {
+      const nextPieces = await refreshPieces(nextPeriodoId);
+      selectTask(
+        nextPieces.find((piece) => isPendingReview(piece.estado.estado)) ??
+          nextPieces.find((piece) => isVisiblePeriodPieceState(piece.estado.estado)) ??
+          null,
+      );
+    } catch (error) {
+      setActionOutcome({
+        title: "Could not load period content",
+        detail: error instanceof Error ? error.message : "An unexpected error occurred.",
+        tone: "danger",
+      });
+    }
   }
 
   async function handleSelectReviewPeriod(period: PendingReviewPeriodItem) {
@@ -621,10 +590,7 @@ export function useEditorialCabinaController({
   }
 
   function handleSelectTaskById(nextTaskId: number) {
-    const nextTask =
-      pendingTasksState.find((task) => task.idPieza === nextTaskId) ??
-      visiblePeriodTasks.find((task) => task.idPieza === nextTaskId) ??
-      null;
+    const nextTask = selectedPeriodTasks.find((task) => task.idPieza === nextTaskId);
 
     if (!nextTask) {
       return;
@@ -867,17 +833,6 @@ export function useEditorialCabinaController({
     const isApproval = nextEstado === "lista_interna";
     setActionBusy(isApproval ? "task-approve" : "task-save");
     setActionOutcome(null);
-    const preferredNextTaskId = isApproval
-      ? nextTaskInPeriod?.idPieza ??
-        previousTaskInPeriod?.idPieza ??
-        pendingTasksState.find(
-          (task) =>
-            task.periodo.idPeriodo !== selectedTask.periodo.idPeriodo &&
-            task.idPieza !== selectedTask.idPieza,
-        )?.idPieza ??
-        null
-      : selectedTask.idPieza;
-
     const payload = {
       tituloTrabajo: taskForm.tituloTrabajo,
       briefIndicaciones: taskForm.briefIndicaciones || null,
@@ -900,18 +855,23 @@ export function useEditorialCabinaController({
         },
       );
 
-      await refreshPendingTasks(preferredNextTaskId);
-
-      if (selectedPeriodoId === selectedTask.periodo.idPeriodo) {
-        await refreshPieces(selectedPeriodoId);
-      }
+      const [nextPieces] = await Promise.all([
+        refreshPieces(selectedTask.periodo.idPeriodo),
+        refreshReviewSnapshot(),
+      ]);
+      const savedIndex = nextPieces.findIndex((piece) => piece.idPieza === selectedTask.idPieza);
+      const nextPendingPiece = isApproval
+        ? [...nextPieces.slice(savedIndex + 1), ...nextPieces.slice(0, savedIndex + 1)]
+            .find((piece) => isPendingReview(piece.estado.estado))
+        : undefined;
+      selectTask(nextPendingPiece ?? nextPieces[savedIndex] ?? null);
 
       setActionOutcome({
         title: isApproval ? "Task approved internally" : "Task saved",
         detail: isApproval
-          ? preferredNextTaskId != null
+          ? nextPendingPiece != null
             ? "The piece is ready internally. The next task is now selected."
-            : "The piece is ready internally. There are no remaining tasks."
+            : "The piece is ready internally. There are no remaining tasks in this period."
           : `Saved changes to ${body.tituloTrabajo}.`,
         tone: "success",
       });
@@ -1169,10 +1129,20 @@ export function useEditorialCabinaController({
         },
       );
 
-      await Promise.all([
-        refreshPendingTasks(),
+      const [, nextPieces] = await Promise.all([
+        refreshReviewSnapshot(),
         refreshPieces(rebuildTargetPeriodoId),
       ]);
+      const previousIds = new Set(piezas.map((piece) => piece.idPieza));
+      const affectedIds = new Set(execution.pieces.map((piece) => piece.idPieza));
+      const visible = nextPieces.filter((piece) => isVisiblePeriodPieceState(piece.estado.estado));
+      selectTask(
+        visible.find((piece) => affectedIds.has(piece.idPieza) && !previousIds.has(piece.idPieza)) ??
+          visible.find((piece) => affectedIds.has(piece.idPieza)) ??
+          visible.find((piece) => piece.idPieza === selectedTaskId) ??
+          visible[0] ??
+          null,
+      );
       setSelectedPeriodoId(rebuildTargetPeriodoId);
       setRebuildProposal(null);
       setRebuildStorySelections({});

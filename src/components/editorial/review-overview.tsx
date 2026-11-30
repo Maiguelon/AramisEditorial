@@ -212,7 +212,7 @@ export function ReviewOverview({
             </div>
             <div className="review-create-period-options">
               <label className="switch-row">
-                <span className="field-label">Use the plan's content quantities</span>
+                <span className="field-label">Use the plan&apos;s content quantities</span>
                 <button
                   className={`switch-button${keepPlanPieceCount ? " switch-button-active" : ""}`}
                   type="button"

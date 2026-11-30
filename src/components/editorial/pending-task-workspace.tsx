@@ -586,7 +586,7 @@ export function PendingTaskWorkspace({
               </button>
             </div>
             <span className="piece-count-badge">
-              {selectedTaskIndexInPeriod + 1} / {selectedPeriodTasks.length}  awaiting review
+              Piece {selectedTaskIndexInPeriod + 1} of {selectedPeriodTasks.length}
             </span>
           </div>
         ) : null}

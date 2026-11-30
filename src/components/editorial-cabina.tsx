@@ -57,7 +57,7 @@ export function EditorialCabina(props: EditorialCabinaProps) {
       />
 
       <PendingTaskWorkspace
-        hasSelectedPeriodo={controller.selectedPeriodo != null}
+        hasSelectedPeriodo={controller.selectedPeriodo != null && !controller.piecesLoading}
         selectedTask={controller.selectedTask}
         selectedPeriodTasks={controller.selectedPeriodTasks}
         selectedTaskIndexInPeriod={controller.selectedTaskIndexInPeriod}

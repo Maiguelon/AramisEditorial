@@ -93,7 +93,9 @@ export function summarizePayload(payload: unknown) {
   }
 }
 
-export function buildTaskForm(task: PendingPiezaTaskItem | null): TaskFormState {
+export function buildTaskForm(
+  task: Pick<PendingPiezaTaskItem, keyof TaskFormState> | null,
+): TaskFormState {
   return {
     tituloTrabajo: task?.tituloTrabajo ?? "",
     briefIndicaciones: task?.briefIndicaciones ?? "",
