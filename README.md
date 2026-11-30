@@ -55,7 +55,6 @@ Not included yet:
 - role-based permissions;
 - background job queue;
 - image storage;
-- formal automated test coverage;
 - billing;
 - rate limiting.
 
@@ -328,11 +327,15 @@ none, minimal, low, medium, high, xhigh
 | `npm run build` | Builds the production app |
 | `npm run start` | Serves the production build |
 | `npm run lint` | Runs ESLint |
+| `npm run test:integration` | Runs the API workflow tests against a temporary local database |
+| `npm run test:browser` | Runs the cockpit workflow in a headless browser |
 | `npm run db:generate` | Generates Prisma Client |
 | `npm run db:migrate` | Creates/applies development migrations |
 | `npm run db:studio` | Opens Prisma Studio |
 | `npm run db:seed:lookups` | Seeds base lookup/status data |
 | `npm run db:seed:test-data` | Seeds demo data |
+
+The test suites create and remove their own PostgreSQL databases and use stub providers. Set `EDITORIAL_TEST_DATABASE_URL` to a local PostgreSQL connection with permission to create databases, or use the local connection in `.env`. Run `npx playwright install chromium` once for the browser suite. To use an installed browser, set `PLAYWRIGHT_CHANNEL` to `msedge` or `chrome` instead.
 
 ## Project Structure
 

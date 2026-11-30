@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chromium } from "playwright";
+import { startEditorialTestApp } from "./support/editorial-test-app.mjs";
+
+test("cockpit selects new pieces and keeps delayed content on the right piece", { timeout: 120_000 }, async (t) => {
+  const app = await startEditorialTestApp({ seedDemoData: true });
+  t.after(() => app.close());
+
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15_000);
+  await page.goto(app.url);
+
+  const title = page.getByPlaceholder("Working title", { exact: true });
+  const switcher = page.locator(".pending-piece-select");
+  const prompt = page.locator(".workspace-rebuild-box textarea");
+  const createPeriod = page.getByRole("button", { name: "Create period", exact: true });
+
+  await createPeriod.click();
+  await page.getByLabel("Start date", { exact: true }).fill("2035-01-01");
+  await page.getByRole("switch").click();
+  await page.getByLabel("Posts", { exact: true }).fill("1");
+  await page.getByLabel("Reels", { exact: true }).fill("0");
+  await createPeriod.click();
+
+  async function applyPlan(instructions) {
+    await prompt.fill(instructions);
+    await page.getByRole("button", { name: "Generate plan", exact: true }).click();
+    const applied = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/planner/apply" && response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Save plan and generate content" }).click();
+    const response = await applied;
+    assert.equal(response.status(), 200);
+    const { data } = await response.json();
+    await page.getByRole("button", { name: "Replan period", exact: true }).waitFor();
+    return data.pieces;
+  }
+
+  const [initialPiece] = await applyPlan("Crear un post de presentación.");
+  assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
+  assert.equal(await title.inputValue(), initialPiece.tituloTrabajo);
+
+  await page.getByRole("button", { name: "Replan period", exact: true }).click();
+  const [addedPiece] = await applyPlan("Agrega una pieza extra tipo reel.");
+  assert.notEqual(addedPiece.idPieza, initialPiece.idPieza);
+  assert.equal(await switcher.inputValue(), String(addedPiece.idPieza));
+  assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
+  assert.equal(await switcher.locator("option").count(), 2);
+
+  const draft = page.getByPlaceholder("Draft", { exact: true });
+  await switcher.selectOption(String(initialPiece.idPieza));
+  const firstDraft = await draft.inputValue();
+  await switcher.selectOption(String(addedPiece.idPieza));
+
+  let recordRequest;
+  let releaseResponse;
+  const requestStarted = new Promise((resolve) => { recordRequest = resolve; });
+  const responseReady = new Promise((resolve) => { releaseResponse = resolve; });
+  await page.route("**/api/writer/run", async (route) => {
+    recordRequest(route.request().postDataJSON());
+    await responseReady;
+    await route.fulfill({ json: { data: { result: { draft: "Late draft from another piece" } } } });
+  });
+
+  const draftBlock = page.locator(".field-block").filter({ has: draft });
+  await draftBlock.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await draftBlock.getByRole("button", { name: "Apply", exact: true }).click();
+  try {
+    const writerRequest = await requestStarted;
+    assert.equal(writerRequest.idPieza, addedPiece.idPieza);
+    await switcher.selectOption(String(initialPiece.idPieza));
+  } finally {
+    releaseResponse();
+  }
+
+  const saveButton = page.getByRole("button", { name: "Save iteration" });
+  await saveButton.and(page.locator(":enabled")).waitFor();
+  assert.equal(await draft.inputValue(), firstDraft);
+
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.waitForFunction(
+    (id) => document.querySelector(".pending-piece-select")?.value === id,
+    String(addedPiece.idPieza),
+  );
+  assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
+
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByText("The piece is ready internally. There are no remaining tasks in this period.", { exact: true }).waitFor();
+  assert.equal(await switcher.inputValue(), String(addedPiece.idPieza));
+});
