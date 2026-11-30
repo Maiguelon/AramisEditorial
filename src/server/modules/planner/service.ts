@@ -932,6 +932,38 @@ function looksLikeReplacementInstruction(instructions: string) {
   );
 }
 
+async function loadPlannerManualInput(
+  db: Pick<typeof prisma, "inputManual">,
+  input: PlannerRunInput,
+  idCliente: number,
+) {
+  if (input.idInput == null) {
+    return null;
+  }
+
+  const inputManual = await db.inputManual.findUnique({
+    where: { idInput: input.idInput },
+  });
+
+  if (!inputManual) {
+    throw new PlannerContractError("The selected manual input does not exist.");
+  }
+
+  if (inputManual.idCliente !== idCliente) {
+    throw new PlannerContractError(
+      "The manual input does not belong to the client for this period.",
+    );
+  }
+
+  if (inputManual.idPeriodo != null && inputManual.idPeriodo !== input.idPeriodo) {
+    throw new PlannerContractError(
+      "The manual input belongs to a different editorial period.",
+    );
+  }
+
+  return inputManual;
+}
+
 async function loadPlannerStubContext(input: PlannerRunInput) {
   const periodo = await prisma.periodoEditorial.findUnique({
     where: { idPeriodo: input.idPeriodo },
@@ -961,38 +993,11 @@ async function loadPlannerStubContext(input: PlannerRunInput) {
     throw new PlannerContractError("The selected period does not exist.");
   }
 
-  const plannerInput =
-    input.idInput == null
-      ? null
-      : await prisma.inputManual.findUnique({
-          where: { idInput: input.idInput },
-          include: {
-            periodo: {
-              select: {
-                idPeriodo: true,
-              },
-            },
-          },
-        });
-
-  if (input.idInput != null && !plannerInput) {
-    throw new PlannerContractError("The selected manual input does not exist.");
-  }
-
-  if (plannerInput && plannerInput.idCliente !== periodo.planComercial.idCliente) {
-    throw new PlannerContractError(
-      "The manual input does not belong to the client for this period.",
-    );
-  }
-
-  if (
-    plannerInput?.periodo?.idPeriodo != null &&
-    plannerInput.periodo.idPeriodo !== periodo.idPeriodo
-  ) {
-    throw new PlannerContractError(
-      "The manual input belongs to a different editorial period.",
-    );
-  }
+  const plannerInput = await loadPlannerManualInput(
+    prisma,
+    input,
+    periodo.planComercial.idCliente,
+  );
 
   const recentPieces = await prisma.piezaContenido.findMany({
     where: {
@@ -1853,34 +1858,6 @@ export async function applyPlannerResult(
   const normalizedInput = parsePlannerRunInput(input);
   const normalizedResult = parsePlannerResult(result);
 
-  const periodo = await prisma.periodoEditorial.findUnique({
-    where: {
-      idPeriodo: normalizedInput.idPeriodo,
-    },
-    select: {
-      idPeriodo: true,
-    },
-  });
-
-  if (!periodo) {
-    throw new PlannerExecutionError("The selected period does not exist.");
-  }
-
-  if (normalizedInput.idInput != null) {
-    const inputManual = await prisma.inputManual.findUnique({
-      where: {
-        idInput: normalizedInput.idInput,
-      },
-      select: {
-        idInput: true,
-      },
-    });
-
-    if (!inputManual) {
-      throw new PlannerExecutionError("The selected manual input does not exist.");
-    }
-  }
-
   const stateRows = await prisma.estadoPieza.findMany({
     where: {
       estado: {
@@ -1906,11 +1883,45 @@ export async function applyPlannerResult(
 
   const { touchedPieceIds, storyTargetPieceIds } = await prisma.$transaction(async (tx) => {
     // Keep the find-or-create check consistent across concurrent applies for this period.
-    await tx.$queryRaw`
-      SELECT id_periodo FROM periodo_editorial
-      WHERE id_periodo = ${normalizedInput.idPeriodo}
-      FOR UPDATE
+    const [periodo] = await tx.$queryRaw<{ idCliente: number }[]>`
+      SELECT pc.id_cliente AS "idCliente"
+      FROM periodo_editorial AS p
+      JOIN plan_comercial AS pc ON pc.id_plan_comercial = p.id_plan_comercial
+      WHERE p.id_periodo = ${normalizedInput.idPeriodo}
+      FOR UPDATE OF p
     `;
+
+    if (!periodo) {
+      throw new PlannerExecutionError("The selected period does not exist.");
+    }
+
+    await loadPlannerManualInput(tx, normalizedInput, periodo.idCliente);
+
+    const referencedPieceIds = new Set<number>();
+    for (const operation of normalizedResult.operations) {
+      const id =
+        operation.action === "create_piece"
+          ? operation.replacementForPieceId
+          : operation.pieceId;
+      if (id != null) {
+        referencedPieceIds.add(id);
+      }
+    }
+
+    if (referencedPieceIds.size > 0) {
+      const matchingPieceCount = await tx.piezaContenido.count({
+        where: {
+          idPieza: { in: [...referencedPieceIds] },
+          idPeriodo: normalizedInput.idPeriodo,
+        },
+      });
+
+      if (matchingPieceCount !== referencedPieceIds.size) {
+        throw new PlannerExecutionError(
+          "A piece in the proposal does not belong to the selected period.",
+        );
+      }
+    }
 
     const ids = new Set<number>();
     const storyIds = new Set<number>();
