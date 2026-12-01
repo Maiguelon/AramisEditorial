@@ -101,4 +101,13 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("The piece is ready internally. There are no remaining tasks in this period.", { exact: true }).waitFor();
   assert.equal(await switcher.inputValue(), String(addedPiece.idPieza));
+
+  const queue = page.getByRole("complementary", { name: "Review queue" });
+  await queue.getByRole("button", { name: /April 2026/ }).first().click();
+  await queue.getByText(/^Reviewed periods/).click();
+  const archivedPeriod = queue.getByRole("button", { name: /January 2035/ });
+  await archivedPeriod.click();
+  await page.getByText("Approved internally", { exact: true }).waitFor();
+  assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
+  assert.equal(await archivedPeriod.getAttribute("aria-current"), "true");
 });

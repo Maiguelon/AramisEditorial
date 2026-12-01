@@ -106,8 +106,10 @@ export function buildTaskForm(
   };
 }
 
-export function summarizeRevision(period: PendingReviewPeriodItem) {
-  return `${period.piezasRevisadas}/${period.totalPiezas} reviewed`;
+export function formatReviewPeriodLabel(period: PendingReviewPeriodItem) {
+  const startYear = new Date(period.fechaInicio).getUTCFullYear();
+  const endYear = period.fechaCierre ? new Date(period.fechaCierre).getUTCFullYear() : startYear;
+  return endYear === startYear ? `${period.etiquetaPeriodo} ${startYear}` : period.etiquetaPeriodo;
 }
 
 export function getTaskDisplayLabel(task: PendingPiezaTaskItem, index: number) {

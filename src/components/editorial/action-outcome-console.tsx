@@ -7,17 +7,14 @@ type ActionOutcomeConsoleProps = {
 export function ActionOutcomeConsole({
   outcome,
 }: ActionOutcomeConsoleProps) {
-  if (!outcome) {
-    return null;
-  }
-
   return (
-    <aside className={`console-console tone-${outcome.tone}`}>
-      <div className="console-head">
-        <p className="eyebrow">Latest action</p>
-        <strong>{outcome.title}</strong>
-      </div>
-      <pre>{outcome.detail}</pre>
-    </aside>
+    <div className="workspace-feedback" role="status" aria-atomic="true">
+      {outcome && (
+        <div className={`workspace-feedback-message tone-${outcome.tone}`}>
+          <strong>{outcome.title}</strong>
+          <p>{outcome.detail}</p>
+        </div>
+      )}
+    </div>
   );
 }
