@@ -39,6 +39,14 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
     return data.pieces;
   }
 
+  await prompt.fill("Crear un primer borrador.");
+  await page.getByRole("button", { name: "Generate plan", exact: true }).click();
+  await page.getByRole("heading", { name: "Review proposal" }).waitFor();
+  assert.equal(await prompt.count(), 0);
+  await page.getByRole("button", { name: "Edit instructions", exact: true }).click();
+  assert.equal(await prompt.inputValue(), "Crear un primer borrador.");
+  assert.equal(await page.getByRole("button", { name: "Save plan and generate content" }).count(), 0);
+
   const [initialPiece] = await applyPlan("Crear un post de presentación.");
   assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
   assert.equal(await title.inputValue(), initialPiece.tituloTrabajo);
@@ -60,6 +68,11 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   assert.equal(await switcher.locator("option").count(), 2);
   await page.getByText("Plan saved with generation errors", { exact: true }).waitFor();
   await page.getByText(generationError, { exact: false }).waitFor();
+
+  await page.getByRole("button", { name: "Recreate piece", exact: true }).click();
+  await page.getByLabel("Instructions for a new draft, caption and stories").waitFor();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
 
   const draft = page.getByPlaceholder("Draft", { exact: true });
   await switcher.selectOption(String(initialPiece.idPieza));

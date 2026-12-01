@@ -162,6 +162,7 @@ export function EditorialCabina(props: EditorialCabinaProps) {
             void controller.regenerateRebuildOperation(index);
           }}
           onToggleRebuildComposer={controller.toggleRebuildComposer}
+          onEditRebuildInstructions={controller.editRebuildInstructions}
           onPreviewRebuild={() => {
             void controller.previewRebuildPeriodo();
           }}

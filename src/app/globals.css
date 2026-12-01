@@ -1068,24 +1068,10 @@ button.review-period-card:hover {
 .workspace-rebuild-box {
   display: grid;
   gap: 12px;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  border: 1px dashed rgba(184, 79, 49, 0.28);
-  background: rgba(255, 249, 244, 0.78);
-}
-
-.workspace-rebuild-copy {
-  display: grid;
-  gap: 4px;
-}
-
-.workspace-rebuild-copy strong {
-  font-size: 1rem;
-}
-
-.workspace-rebuild-copy p {
-  color: var(--text-soft);
-  line-height: 1.5;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #f9f5ef;
 }
 
 .workspace-rebuild-actions {
@@ -1100,13 +1086,38 @@ button.review-period-card:hover {
   padding-top: 6px;
 }
 
-.workspace-rebuild-preview > strong {
-  font-size: 0.96rem;
+.workspace-proposal-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.workspace-proposal-heading h3 {
+  font: 700 1.12rem / 1.2 var(--font-display), sans-serif;
+}
+
+.workspace-proposal-heading span,
+.workspace-rebuild-preview > p {
+  color: var(--text-soft);
+  font-size: 0.89rem;
+}
+
+.workspace-proposal-actions {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  background: #f9f5ef;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
 }
 
 .workspace-rebuild-preview-list {
   display: grid;
   gap: 10px;
+  min-width: 0;
+  border: 0;
 }
 
 .workspace-rebuild-preview-list article {
@@ -2529,20 +2540,21 @@ body:has(.editorial-shell) {
 .pending-editor-actions {
   justify-content: flex-end;
   flex-wrap: wrap;
-  padding-block: 12px;
-  border-top: 1px solid var(--line);
-  background: var(--desk-surface);
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
 }
 
 .pending-editor-footer {
-  display: contents;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  gap: 8px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--desk-surface);
 }
 
-.pending-editor-footer > * {
-  grid-column: 1 / -1;
+.pending-editor-footer .workspace-feedback-message p {
+  max-height: 5rem;
+  overflow: auto;
 }
 
 .pending-editor-actions .action-button {
@@ -2890,6 +2902,11 @@ body:has(.editorial-shell) {
   .editorial-shell :is(.review-summary-head, .workspace-period-header, .field-label-row) {
     flex-direction: row;
     align-items: center;
+  }
+
+  .editorial-shell .workspace-rebuild-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .pending-editor-actions .action-button {

@@ -56,6 +56,7 @@ type PendingTaskWorkspaceProps = {
   onRebuildOperationPromptChange: (value: string) => void;
   onRegenerateRebuildOperation: (index: number) => void;
   onToggleRebuildComposer: () => void;
+  onEditRebuildInstructions: () => void;
   onPreviewRebuild: () => void;
   onApplyRebuild: () => void;
   onSaveTask: (nextEstado?: "draft" | "lista_interna") => void;
@@ -350,6 +351,7 @@ export function PendingTaskWorkspace({
   onRebuildOperationPromptChange,
   onRegenerateRebuildOperation,
   onToggleRebuildComposer,
+  onEditRebuildInstructions,
   onPreviewRebuild,
   onApplyRebuild,
   onSaveTask,
@@ -357,58 +359,121 @@ export function PendingTaskWorkspace({
   const selectedTaskLabels = buildPieceLabels(selectedPeriodTasks);
   const workInProgress = actionBusy != null || regenBusyField != null;
   const isApproved = selectedTask?.estado.estado === "lista_interna";
+  const hasProposal = rebuildProposalSummary !== null;
 
   return (
     <section className="panel pending-workspace" aria-labelledby="active-period-heading">
       <div className="workspace-period-shell">
         <div className="workspace-period-header">
           <h2 id="active-period-heading">{selectedPeriodoLabel ?? "Select a period"}</h2>
-          {selectedPeriodoLabel && <button
-            className="mini-action workspace-period-action"
-            type="button"
-            disabled={!hasSelectedPeriodo || workInProgress}
-            onClick={onToggleRebuildComposer}
-            aria-expanded={rebuildComposerOpen}
-          >
-            {rebuildComposerOpen
-              ? isCreatingPeriodoPlan
-                ? "Close plan creation"
-                : "Close replanning"
-              : isCreatingPeriodoPlan
-                ? "Create plan"
-                : "Replan period"}
-          </button>}
+          {selectedPeriodoLabel && !rebuildComposerOpen && (
+            <button
+              className="mini-action workspace-period-action"
+              type="button"
+              disabled={!hasSelectedPeriodo || workInProgress}
+              onClick={onToggleRebuildComposer}
+            >
+              {isCreatingPeriodoPlan ? "Create plan" : "Replan period"}
+            </button>
+          )}
         </div>
 
-        <ActionOutcomeConsole outcome={actionOutcome} />
+        {(!selectedTask || rebuildComposerOpen) && <ActionOutcomeConsole outcome={actionOutcome} />}
 
         {rebuildComposerOpen ? (
           <div className="workspace-rebuild-box">
-            <div className="workspace-rebuild-copy">
-              <label className="field-label" htmlFor="period-instructions">
-                {isCreatingPeriodoPlan ? "What should this period cover?" : "What should change in this period?"}
+            {!hasProposal && (
+              <label className="field-block">
+                <span className="field-label">
+                  {isCreatingPeriodoPlan ? "What should this period cover?" : "What should change in this period?"}
+                </span>
+                <textarea
+                  className="field field-textarea"
+                  value={rebuildPrompt}
+                  readOnly={workInProgress}
+                  onChange={(event) => onRebuildPromptChange(event.target.value)}
+                  placeholder="e.g. Add a reel answering a common customer question."
+                />
               </label>
-            </div>
-            <textarea
-              className="field field-textarea"
-              id="period-instructions"
-              value={rebuildPrompt}
-              onChange={(event) => onRebuildPromptChange(event.target.value)}
-              placeholder="e.g. Add a reel answering a common customer question."
-            />
-            <div className="workspace-rebuild-actions">
+            )}
+            {hasProposal ? (
+              <div className="workspace-rebuild-preview">
+                <div className="workspace-proposal-heading">
+                  <h3>Review proposal</h3>
+                  <span>{rebuildProposalOperations.length} {rebuildProposalOperations.length === 1 ? "change" : "changes"}</span>
+                </div>
+                <p>{rebuildProposalSummary}</p>
+                <fieldset className="workspace-rebuild-preview-list" disabled={actionBusy === "rebuild-apply"} aria-label="Proposed changes">
+                  {rebuildProposalOperations.map((operation) => {
+                    const isEditing =
+                      editingRebuildOperationIndex === operation.index;
+
+                    return (
+                      <article
+                        key={`${operation.action}-${operation.index}`}
+                        className={
+                          isEditing
+                            ? "workspace-rebuild-operation is-editing"
+                            : "workspace-rebuild-operation"
+                        }
+                      >
+                        <div className="workspace-rebuild-operation-head">
+                          <strong>{operation.label}</strong>
+                          <div className="workspace-rebuild-operation-actions">
+                            {operation.canGenerateHistorias ? (
+                              <label className="story-generation-toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={operation.generateHistorias}
+                                  onChange={() =>
+                                    onToggleRebuildOperationHistorias(
+                                      operation.index,
+                                    )
+                                  }
+                                />
+                                <span>Stories</span>
+                              </label>
+                            ) : null}
+                            {operation.canEdit ? (
+                              <button
+                                className="mini-action mini-action-compact"
+                                type="button"
+                                onClick={() =>
+                                  onToggleRebuildOperationEditor(operation.index)
+                                }
+                              >
+                                {isEditing ? "Close" : "Edit"}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                        <p>{operation.reason}</p>
+                        {isEditing ? (
+                          <PlannerOperationEditor
+                            operation={operation}
+                            operationPrompt={rebuildOperationPrompt}
+                            busyIndex={rebuildOperationBusyIndex}
+                            onFieldChange={onRebuildOperationFieldChange}
+                            onPromptChange={onRebuildOperationPromptChange}
+                            onRegenerate={onRegenerateRebuildOperation}
+                          />
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </fieldset>
+              </div>
+            ) : null}
+            <div className={`workspace-rebuild-actions${hasProposal ? " workspace-proposal-actions" : ""}`}>
               <button
                 className="mini-action"
                 type="button"
-                disabled={
-                  actionBusy === "rebuild-preview" ||
-                  actionBusy === "rebuild-apply"
-                }
+                disabled={workInProgress}
                 onClick={onToggleRebuildComposer}
               >
                 Cancel
               </button>
-              {rebuildProposalSummary == null ? (
+              {!hasProposal ? (
                 <button
                   className="mini-action mini-action-primary"
                   type="button"
@@ -422,138 +487,77 @@ export function PendingTaskWorkspace({
                     : "Generate plan"}
                 </button>
               ) : (
-                <button
-                  className="mini-action mini-action-primary"
-                  type="button"
-                  disabled={workInProgress}
-                  onClick={onApplyRebuild}
-                >
-                  {actionBusy === "rebuild-apply"
-                    ? "Saving..."
-                    : "Save plan and generate content"}
-                </button>
+                <>
+                  <button className="mini-action" type="button" disabled={workInProgress} onClick={onEditRebuildInstructions}>
+                    Edit instructions
+                  </button>
+                  <button
+                    className="mini-action mini-action-primary"
+                    type="button"
+                    disabled={workInProgress || rebuildProposalOperations.length === 0}
+                    onClick={onApplyRebuild}
+                  >
+                    {actionBusy === "rebuild-apply" ? "Saving…" : "Save plan and generate content"}
+                  </button>
+                </>
               )}
             </div>
-            {rebuildProposalSummary ? (
-              <div className="workspace-rebuild-preview">
-                <strong>{rebuildProposalSummary}</strong>
-                <div className="workspace-rebuild-preview-list">
-                  {rebuildProposalOperations.map((operation) => {
-                    const isEditing =
-                      editingRebuildOperationIndex === operation.index;
-
-                    return (
-                    <article
-                      key={`${operation.action}-${operation.index}`}
-                      className={
-                        isEditing
-                          ? "workspace-rebuild-operation is-editing"
-                          : "workspace-rebuild-operation"
-                      }
-                    >
-                      <div className="workspace-rebuild-operation-head">
-                        <strong>{operation.label}</strong>
-                        <div className="workspace-rebuild-operation-actions">
-                          {operation.canGenerateHistorias ? (
-                            <label className="story-generation-toggle">
-                              <input
-                                type="checkbox"
-                                checked={operation.generateHistorias}
-                                onChange={() =>
-                                  onToggleRebuildOperationHistorias(
-                                    operation.index,
-                                  )
-                                }
-                              />
-                              <span>Stories</span>
-                            </label>
-                          ) : null}
-                          {operation.canEdit ? (
-                            <button
-                              className="mini-action mini-action-compact"
-                              type="button"
-                              onClick={() =>
-                                onToggleRebuildOperationEditor(operation.index)
-                              }
-                            >
-                              {isEditing ? "Close" : "Edit"}
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-                      <p>{operation.reason}</p>
-                      {isEditing ? (
-                        <PlannerOperationEditor
-                          operation={operation}
-                          operationPrompt={rebuildOperationPrompt}
-                          busyIndex={rebuildOperationBusyIndex}
-                          onFieldChange={onRebuildOperationFieldChange}
-                          onPromptChange={onRebuildOperationPromptChange}
-                          onRegenerate={onRegenerateRebuildOperation}
-                        />
-                      ) : null}
-                    </article>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </div>
 
-      {selectedTask ? (
-          <div className="pending-workspace-head">
-            <div className="pending-piece-switcher">
-              <button
-                className="piece-nav-button"
-                type="button"
-                disabled={!previousTaskInPeriod}
-                onClick={() =>
-                  previousTaskInPeriod
-                    ? onSelectTaskById(previousTaskInPeriod.idPieza)
-                    : undefined
-                }
-              >
-                Previous
-              </button>
-              <select
-                className="field pending-piece-select"
-                aria-label="Piece in this period"
-                value={selectedTask.idPieza}
-                onChange={(event) => onSelectTaskById(Number(event.target.value))}
-              >
-                {selectedPeriodTasks.map((task) => (
-                  <option key={task.idPieza} value={task.idPieza}>
-                    {selectedTaskLabels.get(task.idPieza)} · {task.tituloTrabajo}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="piece-nav-button"
-                type="button"
-                disabled={!nextTaskInPeriod}
-                onClick={() =>
-                  nextTaskInPeriod
-                    ? onSelectTaskById(nextTaskInPeriod.idPieza)
-                    : undefined
-                }
-              >
-                Next
-              </button>
-            </div>
-            <div className="piece-position">
-              <span className={isApproved ? "piece-state piece-state-approved" : "piece-state"}>
-                {isApproved ? "Approved internally" : formatStatusLabel(selectedTask.estado.estado)}
-              </span>
-              <span>
-              Piece {selectedTaskIndexInPeriod + 1} of {selectedPeriodTasks.length}
-              </span>
-            </div>
+      {selectedTask && !rebuildComposerOpen ? (
+        <div className="pending-workspace-head">
+          <div className="pending-piece-switcher">
+            <button
+              className="piece-nav-button"
+              type="button"
+              disabled={!previousTaskInPeriod}
+              onClick={() =>
+                previousTaskInPeriod
+                  ? onSelectTaskById(previousTaskInPeriod.idPieza)
+                  : undefined
+              }
+            >
+              Previous
+            </button>
+            <select
+              className="field pending-piece-select"
+              aria-label="Piece in this period"
+              value={selectedTask.idPieza}
+              onChange={(event) => onSelectTaskById(Number(event.target.value))}
+            >
+              {selectedPeriodTasks.map((task) => (
+                <option key={task.idPieza} value={task.idPieza}>
+                  {selectedTaskLabels.get(task.idPieza)} · {task.tituloTrabajo}
+                </option>
+              ))}
+            </select>
+            <button
+              className="piece-nav-button"
+              type="button"
+              disabled={!nextTaskInPeriod}
+              onClick={() =>
+                nextTaskInPeriod
+                  ? onSelectTaskById(nextTaskInPeriod.idPieza)
+                  : undefined
+              }
+            >
+              Next
+            </button>
           </div>
+          <div className="piece-position">
+            <span className={isApproved ? "piece-state piece-state-approved" : "piece-state"}>
+              {isApproved ? "Approved internally" : formatStatusLabel(selectedTask.estado.estado)}
+            </span>
+            <span>
+            Piece {selectedTaskIndexInPeriod + 1} of {selectedPeriodTasks.length}
+            </span>
+          </div>
+        </div>
       ) : null}
 
-      {selectedTask ? (
+      {selectedTask && !rebuildComposerOpen ? (
         <div className="pending-editor-grid">
           <div className="pending-editor-top-row">
             <label className="field-block">
@@ -695,22 +699,19 @@ export function PendingTaskWorkspace({
           </div>
 
           <div className="pending-editor-footer">
+            <ActionOutcomeConsole outcome={actionOutcome} />
             {recreatePieceOpen ? (
               <div className="pending-editor-recreate-box">
-                <div className="workspace-rebuild-copy">
-                  <strong>Recreate piece</strong>
-                  <p>
-                    Generate a new draft, caption and stories for this piece using new instructions.
-                  </p>
-                </div>
-                <textarea
-                  className="field field-textarea field-textarea-compact"
-                  value={recreatePiecePrompt}
-                  onChange={(event) =>
-                    onRecreatePiecePromptChange(event.target.value)
-                  }
-                  placeholder="e.g. Turn it into a testimonial reel with a more direct tone and a sales-focused closing."
-                />
+                <label className="field-block">
+                  <span className="field-label">Instructions for a new draft, caption and stories</span>
+                  <textarea
+                    className="field field-textarea field-textarea-compact"
+                    value={recreatePiecePrompt}
+                    readOnly={workInProgress}
+                    onChange={(event) => onRecreatePiecePromptChange(event.target.value)}
+                    placeholder="e.g. Use a more direct tone and a shorter closing."
+                  />
+                </label>
                 <div className="pending-editor-recreate-actions">
                   <button
                     className="mini-action"
@@ -735,36 +736,36 @@ export function PendingTaskWorkspace({
                   </button>
                 </div>
               </div>
-            ) : null}
-
-            <div className="pending-editor-actions">
-              <button
-                className="action-button secondary-action"
-                type="button"
-                disabled={workInProgress}
-                onClick={onToggleRecreatePieceComposer}
-              >
-                {recreatePieceOpen ? "Close recreation" : "Recreate piece"}
-              </button>
-              <button
-                className="action-button secondary-action"
-                type="button"
-                disabled={workInProgress}
-                onClick={() => onSaveTask()}
-              >
-                {actionBusy === "task-save" ? "Saving..." : "Save iteration"}
-              </button>
-              {!isApproved && (
+            ) : (
+              <div className="pending-editor-actions">
                 <button
-                  className="action-button piece-approve"
+                  className="action-button secondary-action"
                   type="button"
                   disabled={workInProgress}
-                  onClick={() => onSaveTask("lista_interna")}
+                  onClick={onToggleRecreatePieceComposer}
                 >
-                  {actionBusy === "task-approve" ? "Approving..." : "Approve"}
+                  Recreate piece
                 </button>
-              )}
+                <button
+                  className="action-button secondary-action"
+                  type="button"
+                  disabled={workInProgress}
+                  onClick={() => onSaveTask()}
+                >
+                  {actionBusy === "task-save" ? "Saving..." : "Save iteration"}
+                </button>
+                {!isApproved && (
+                  <button
+                    className="action-button piece-approve"
+                    type="button"
+                    disabled={workInProgress}
+                    onClick={() => onSaveTask("lista_interna")}
+                  >
+                    {actionBusy === "task-approve" ? "Approving..." : "Approve"}
+                  </button>
+                )}
             </div>
+            )}
           </div>
         </div>
       ) : !rebuildComposerOpen ? (

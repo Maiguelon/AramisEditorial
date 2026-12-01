@@ -502,20 +502,27 @@ export function useEditorialCabinaController({
     setRecreatePiecePrompt("");
   }
 
-  function toggleRebuildComposer() {
-    setRebuildComposerOpen((current) => {
-      if (current) {
-        setRebuildProposal(null);
-        setRebuildStorySelections({});
-        setEditingRebuildOperationIndex(null);
-        setRebuildOperationPrompt("");
-        setRebuildOperationBusyIndex(null);
-        setRebuildTargetPeriodoId(null);
-        setRebuildPrompt("");
-      }
+  function clearRebuildProposal() {
+    setRebuildProposal(null);
+    setRebuildStorySelections({});
+    setEditingRebuildOperationIndex(null);
+    setRebuildOperationPrompt("");
+    setRebuildOperationBusyIndex(null);
+    setRebuildTargetPeriodoId(null);
+  }
 
-      return !current;
-    });
+  function toggleRebuildComposer() {
+    if (rebuildComposerOpen) {
+      clearRebuildProposal();
+      setRebuildPrompt("");
+    }
+    setActionOutcome(null);
+    setRebuildComposerOpen(!rebuildComposerOpen);
+  }
+
+  function editRebuildInstructions() {
+    clearRebuildProposal();
+    setActionOutcome(null);
   }
 
   function toggleCreatePeriodComposer() {
@@ -565,12 +572,8 @@ export function useEditorialCabinaController({
     const version = ++periodVersion.current;
     setSelectedPeriodoId(nextPeriodoId);
     setPiezas([]);
-    setRebuildProposal(null);
-    setRebuildStorySelections({});
-    setEditingRebuildOperationIndex(null);
-    setRebuildOperationPrompt("");
-    setRebuildOperationBusyIndex(null);
-    setRebuildTargetPeriodoId(null);
+    setActionOutcome(null);
+    clearRebuildProposal();
     setRebuildComposerOpen(false);
     setRebuildPrompt("");
     setCreatePeriodOpen(false);
@@ -1105,13 +1108,6 @@ export function useEditorialCabinaController({
       setEditingRebuildOperationIndex(null);
       setRebuildOperationPrompt("");
       setRebuildTargetPeriodoId(selectedPeriodoId);
-      setActionOutcome({
-        title: isCreatingPeriodoPlan
-          ? "Plan proposal ready"
-          : "Period proposal ready",
-        detail: body.result.summary,
-        tone: "success",
-      });
     } catch (error) {
       if (version !== periodVersion.current) return;
       setActionOutcome({
@@ -1129,6 +1125,7 @@ export function useEditorialCabinaController({
     if (
       actionBusy || regenBusyField ||
       rebuildProposal == null ||
+      rebuildProposal.operations.length === 0 ||
       rebuildTargetPeriodoId == null ||
       rebuildPrompt.trim().length === 0
     ) {
@@ -1274,6 +1271,7 @@ export function useEditorialCabinaController({
     setCustomReelCount,
     setRebuildComposerOpen,
     toggleRebuildComposer,
+    editRebuildInstructions,
     updateTaskField,
     toggleRegenerationField,
     closeRegenerationField,
