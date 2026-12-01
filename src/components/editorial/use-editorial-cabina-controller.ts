@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import type { ActionOutcome } from "@/components/action-feedback";
 import { buildPeriodPieceMixTargetObservation } from "@/lib/period-piece-target";
 import type {
   PlannerExecutionResult,
@@ -19,7 +20,6 @@ import type { PeriodoEditorialListItem } from "@/server/modules/periodo-editoria
 
 import {
   buildTaskForm,
-  type ActionOutcome,
   type EditorialCabinaProps,
   type RegenerationField,
   type RebuildOperationEditField,

@@ -1,9 +1,8 @@
 import type { PendingPiezaTaskItem } from "@/server/modules/pieza-contenido";
 import { formatStatusLabel } from "@/lib/ui-labels";
 
-import { ActionOutcomeConsole } from "./action-outcome-console";
+import { ActionFeedback, type ActionOutcome } from "@/components/action-feedback";
 import {
-  type ActionOutcome,
   type RegenerationField,
   type RebuildOperationEditField,
   type RebuildProposalOperationItem,
@@ -378,7 +377,7 @@ export function PendingTaskWorkspace({
           )}
         </div>
 
-        {(!selectedTask || rebuildComposerOpen) && <ActionOutcomeConsole outcome={actionOutcome} />}
+        {(!selectedTask || rebuildComposerOpen) && <ActionFeedback outcome={actionOutcome} />}
 
         {rebuildComposerOpen ? (
           <div className="workspace-rebuild-box">
@@ -698,8 +697,8 @@ export function PendingTaskWorkspace({
 
           </div>
 
-          <div className="pending-editor-footer">
-            <ActionOutcomeConsole outcome={actionOutcome} />
+          <div className="pending-editor-footer workspace-dock">
+            <ActionFeedback outcome={actionOutcome} />
             {recreatePieceOpen ? (
               <div className="pending-editor-recreate-box">
                 <label className="field-block">
@@ -756,7 +755,7 @@ export function PendingTaskWorkspace({
                 </button>
                 {!isApproved && (
                   <button
-                    className="action-button piece-approve"
+                    className="action-button"
                     type="button"
                     disabled={workInProgress}
                     onClick={() => onSaveTask("lista_interna")}

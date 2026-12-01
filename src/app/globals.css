@@ -58,7 +58,7 @@ textarea {
   resize: vertical;
 }
 
-.cabina-shell {
+.workspace-shell {
   width: min(1480px, calc(100vw - 40px));
   margin: 0 auto;
   padding: 32px 0 48px;
@@ -99,43 +99,6 @@ textarea {
 .app-tab-active {
   background: linear-gradient(180deg, var(--accent), var(--accent-deep));
   color: #fff8f3;
-}
-
-.cabina-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 20px;
-}
-
-.cabina-topbar .app-tabs {
-  margin-bottom: 0;
-}
-
-.cabina-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  flex: 1;
-  padding: 16px 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  background: rgba(255, 251, 247, 0.78);
-  box-shadow: var(--shadow);
-}
-
-.cabina-heading h1 {
-  font-family: var(--font-display), sans-serif;
-  font-size: clamp(1.7rem, 2vw, 2.3rem);
-  letter-spacing: -0.04em;
-}
-
-.cabina-heading p:last-child {
-  max-width: 48ch;
-  color: var(--text-soft);
-  text-align: right;
 }
 
 .hero-grid {
@@ -1507,7 +1470,12 @@ button.review-period-card:hover {
 
 .client-list {
   display: grid;
-  gap: 18px;
+  gap: 12px 18px;
+}
+
+.client-list-grouped {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 
 .client-rubro-section {
@@ -1524,9 +1492,8 @@ button.review-period-card:hover {
 }
 
 .client-rubro-head h3 {
-  font-family: var(--font-display), sans-serif;
-  font-size: 1rem;
-  letter-spacing: 0;
+  color: var(--text-soft);
+  font-size: 0.88rem;
 }
 
 .client-rubro-head span {
@@ -1537,17 +1504,18 @@ button.review-period-card:hover {
 
 .client-row-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
 .client-row {
   display: grid;
-  gap: 12px;
-  min-height: 126px;
-  padding: 14px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 8px;
   background: rgba(255, 251, 247, 0.78);
   transition:
     transform 180ms ease,
@@ -1557,9 +1525,8 @@ button.review-period-card:hover {
 }
 
 .client-row:hover {
-  transform: translateY(-1px);
-  border-color: rgba(70, 106, 92, 0.24);
-  background: rgba(255, 251, 247, 0.92);
+  border-color: var(--line-strong);
+  background: #f6eee6;
 }
 
 .client-row-inactive {
@@ -1591,7 +1558,7 @@ button.review-period-card:hover {
   align-items: center;
   min-height: 24px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid rgba(58, 42, 29, 0.1);
   background: rgba(58, 42, 29, 0.06);
   color: var(--text-faint);
@@ -1608,74 +1575,19 @@ button.review-period-card:hover {
 .client-row-bottom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-}
-
-.client-row-bottom-compact {
-  justify-content: flex-end;
-}
-
-.client-row-bottom .pill {
-  max-width: min(60%, 220px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.client-row-bottom strong {
-  font-size: 0.94rem;
-  white-space: nowrap;
-}
-
-.clients-topbar {
-  align-items: center;
-}
-
-.clients-heading {
-  min-height: 86px;
-}
-
-.clients-heading-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.clients-stat-strip {
-  display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.clients-stat-card {
-  min-width: 86px;
-  min-height: 44px;
-  display: grid;
-  align-content: center;
-  gap: 1px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: rgba(255, 251, 247, 0.76);
+.client-row-bottom .pill {
+  border-radius: 6px;
+  padding: 4px 7px;
 }
 
-.clients-stat-card strong {
-  font-family: var(--font-display), sans-serif;
-  font-size: 1.16rem;
-  line-height: 1;
-}
-
-.clients-stat-card span {
-  color: var(--text-faint);
-  font-size: 0.76rem;
-}
-
-.clients-new-action {
-  min-width: 138px;
+.client-row-bottom strong {
+  color: var(--text-soft);
+  font-size: 0.84rem;
   white-space: nowrap;
 }
 
@@ -1692,19 +1604,6 @@ button.review-period-card:hover {
 
 .clients-status-filter {
   min-width: 132px;
-}
-
-.config-heading {
-  min-height: 86px;
-}
-
-.config-heading-meta {
-  display: flex;
-  justify-content: flex-end;
-  color: var(--text-faint);
-  font-size: 0.82rem;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 .config-form {
@@ -1859,7 +1758,7 @@ button.review-period-card:hover {
 
 .config-agent-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.8fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -1870,9 +1769,15 @@ button.review-period-card:hover {
 
 .config-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 0 2px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.config-actions .action-button {
+  width: auto;
+  min-height: 38px;
+  margin: 0;
+  padding-inline: 14px;
 }
 
 .client-form-card {
@@ -1907,48 +1812,6 @@ button.review-period-card:hover {
   font-weight: 800;
   opacity: 1;
   -webkit-text-fill-color: #201912;
-}
-
-.client-detail-topbar {
-  align-items: center;
-}
-
-.client-detail-heading {
-  min-height: 92px;
-}
-
-.client-detail-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.client-detail-back {
-  min-width: 92px;
-  justify-content: center;
-  text-align: center;
-  text-decoration: none;
-}
-
-.client-detail-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 8px;
-}
-
-.client-detail-tags span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border: 1px solid rgba(58, 42, 29, 0.08);
-  border-radius: 999px;
-  background: rgba(255, 251, 247, 0.72);
-  color: var(--text-soft);
-  font-size: 0.78rem;
-  font-weight: 800;
 }
 
 .client-detail-grid {
@@ -2235,17 +2098,17 @@ button.review-period-card:hover {
   background: rgba(255, 245, 243, 0.92);
 }
 
-body:has(.editorial-shell) {
+body:has(.workspace-shell) {
   background: #f4f0e9;
 }
 
-.editorial-shell {
-  --desk-surface: #fffdf9;
-  --desk-accent: #893c28;
+.workspace-shell {
+  --workspace-surface: #fffdf9;
+  --workspace-accent: #893c28;
   padding-top: 16px;
 }
 
-.editorial-topbar {
+.workspace-topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2255,43 +2118,44 @@ body:has(.editorial-shell) {
   border-bottom: 1px solid var(--line);
 }
 
-.editorial-heading {
+.workspace-heading {
   display: grid;
   gap: 2px;
 }
 
-.editorial-heading span {
-  color: var(--desk-accent);
+.workspace-heading span {
+  color: var(--workspace-accent);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.editorial-heading h1 {
+.workspace-heading h1 {
   font: 700 clamp(1.35rem, 2.5vw, 1.75rem) / 1.1 var(--font-display), sans-serif;
   letter-spacing: -0.035em;
 }
 
-.editorial-topbar .app-tabs {
+.workspace-topbar .app-tabs {
+  flex: none;
   gap: 2px;
   margin: 0;
   padding: 4px;
   border-radius: 10px;
-  background: var(--desk-surface);
+  background: var(--workspace-surface);
   box-shadow: none;
 }
 
-.editorial-topbar .app-tab {
+.workspace-topbar .app-tab {
   min-height: 34px;
   padding-inline: 12px;
   border-radius: 6px;
   font-size: 0.86rem;
 }
 
-.editorial-topbar .app-tab-active {
+.workspace-topbar .app-tab-active {
   background: #efe2d8;
-  color: var(--desk-accent);
+  color: var(--workspace-accent);
 }
 
 .editorial-layout {
@@ -2301,21 +2165,61 @@ body:has(.editorial-shell) {
   gap: 16px;
 }
 
-.editorial-layout > .panel {
+.workspace-shell .panel {
   min-width: 0;
   overflow: visible;
   border-radius: 14px;
-  background: var(--desk-surface);
+  background: var(--workspace-surface);
   backdrop-filter: none;
   box-shadow: 0 2px 4px rgba(73, 46, 22, 0.04);
 }
 
-.editorial-layout > .panel::before {
+.workspace-shell .panel::before {
   content: none;
 }
 
-.editorial-shell :is(button, select, input, textarea, summary, a):focus-visible {
-  outline: 2px solid var(--desk-accent);
+.workspace-shell .panel-head h2 {
+  font-size: 1.25rem;
+}
+
+.workspace-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
+.workspace-toolbar + .workspace-feedback:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.workspace-meta {
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+
+.workspace-back-link {
+  color: var(--workspace-accent);
+  font-weight: 700;
+}
+
+.workspace-back-link:hover {
+  text-decoration: underline;
+}
+
+.client-context-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.workspace-shell :is(button, select, input, textarea, summary, a):focus-visible {
+  outline: 2px solid var(--workspace-accent);
   outline-offset: 2px;
 }
 
@@ -2340,7 +2244,7 @@ body:has(.editorial-shell) {
   white-space: nowrap;
 }
 
-.editorial-shell :is(.mini-action, .period-filter-field, .field, .piece-nav-button, .action-button) {
+.workspace-shell :is(.mini-action, .period-filter-field, .field, .piece-nav-button, .action-button) {
   border-radius: 8px;
 }
 
@@ -2385,7 +2289,7 @@ body:has(.editorial-shell) {
 }
 
 .editorial-layout .period-row-selected {
-  border-left-color: var(--desk-accent);
+  border-left-color: var(--workspace-accent);
   box-shadow: none;
 }
 
@@ -2469,7 +2373,7 @@ body:has(.editorial-shell) {
   background: #f6f2eb;
 }
 
-.editorial-shell .piece-nav-button {
+.workspace-shell .piece-nav-button {
   min-width: 0;
   padding-inline: 9px;
   font-size: 0.82rem;
@@ -2527,10 +2431,10 @@ body:has(.editorial-shell) {
   padding-inline: 8px;
   border-color: transparent;
   background: transparent;
-  color: var(--desk-accent);
+  color: var(--workspace-accent);
 }
 
-.editorial-shell .pending-editor-grid .field-textarea {
+.workspace-shell .pending-editor-grid .field-textarea {
   field-sizing: content;
   min-height: 105px;
   max-height: 18rem;
@@ -2542,14 +2446,21 @@ body:has(.editorial-shell) {
   flex-wrap: wrap;
 }
 
-.pending-editor-footer {
+.workspace-dock {
+  display: grid;
   position: sticky;
   bottom: 0;
   z-index: 1;
   gap: 8px;
   padding-block: 10px;
   border-top: 1px solid var(--line);
-  background: var(--desk-surface);
+  background: var(--workspace-surface);
+}
+
+.config-footer {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
 }
 
 .pending-editor-footer .workspace-feedback-message p {
@@ -2568,13 +2479,13 @@ body:has(.editorial-shell) {
   margin-right: auto;
 }
 
-.editorial-shell :is(.piece-approve, .mini-action-primary) {
-  background: var(--desk-accent);
-  border-color: var(--desk-accent);
+.workspace-shell :is(.action-button:not(.secondary-action), .mini-action-primary) {
+  background: var(--workspace-accent);
+  border-color: var(--workspace-accent);
   color: #fffaf6;
 }
 
-.editorial-shell :is(.piece-approve, .mini-action-primary):hover:not(:disabled) {
+.workspace-shell :is(.action-button:not(.secondary-action), .mini-action-primary):hover:not(:disabled) {
   background: #71301f;
   border-color: #71301f;
 }
@@ -2594,18 +2505,8 @@ body:has(.editorial-shell) {
 @media (max-width: 1180px) {
   .hero-grid,
   .dashboard-grid,
-  .detail-grid,
-  .client-detail-grid,
-  .config-agent-grid {
+  .detail-grid {
     grid-template-columns: 1fr;
-  }
-
-  .cabina-topbar {
-    align-items: stretch;
-  }
-
-  .cabina-heading p:last-child {
-    text-align: left;
   }
 
   .panel-periods {
@@ -2636,24 +2537,11 @@ body:has(.editorial-shell) {
     display: block;
   }
 
-  .cabina-shell {
+  .workspace-shell {
     width: min(100vw - 22px, 100%);
     padding: 18px 0 32px;
   }
 
-  .cabina-topbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .cabina-topbar .app-tabs {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .clients-heading-actions,
-  .config-heading-meta,
-  .client-detail-actions,
   .clients-list-tools {
     width: 100%;
     min-width: 0;
@@ -2661,53 +2549,10 @@ body:has(.editorial-shell) {
     align-items: stretch;
   }
 
-  .clients-stat-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    justify-content: stretch;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .clients-stat-card,
-  .clients-new-action,
   .clients-rubro-filter,
   .clients-status-filter {
     width: 100%;
     min-width: 0;
-  }
-
-  .clients-heading,
-  .config-heading {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .clients-heading-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .config-heading-meta {
-    justify-content: flex-start;
-  }
-
-  .client-detail-heading {
-    display: grid;
-    grid-template-columns: 1fr;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .client-detail-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .client-detail-back {
-    width: 100%;
   }
 
   .hero-main,
@@ -2732,7 +2577,6 @@ body:has(.editorial-shell) {
   .review-period-card-head,
   .review-period-card-meta,
   .review-period-card-topline,
-  .cabina-heading,
   .review-title-row,
   .field-label-row,
   .regen-actions,
@@ -2750,10 +2594,6 @@ body:has(.editorial-shell) {
   .planner-operation-editor-grid,
   .planner-operation-editor-schedule {
     grid-template-columns: 1fr;
-  }
-
-  .config-actions {
-    flex-direction: column;
   }
 
   .config-toggle-card {
@@ -2874,6 +2714,11 @@ body:has(.editorial-shell) {
 }
 
 @media (max-width: 900px) {
+  .client-detail-grid,
+  .config-agent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .editorial-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -2890,7 +2735,7 @@ body:has(.editorial-shell) {
 }
 
 @media (max-width: 720px) {
-  .editorial-topbar {
+  .workspace-topbar {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -2899,12 +2744,20 @@ body:has(.editorial-shell) {
     padding: 14px 14px 0;
   }
 
-  .editorial-shell :is(.review-summary-head, .workspace-period-header, .field-label-row) {
+  .client-list-grouped {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .client-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-shell :is(.review-summary-head, .workspace-period-header, .field-label-row) {
     flex-direction: row;
     align-items: center;
   }
 
-  .editorial-shell .workspace-rebuild-actions {
+  .workspace-shell .workspace-rebuild-actions {
     flex-direction: row;
     flex-wrap: wrap;
   }

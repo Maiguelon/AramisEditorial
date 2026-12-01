@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 
-import { AppTabs } from "@/components/app-tabs";
+import { ActionFeedback, type ActionOutcome } from "@/components/action-feedback";
+import { WorkspaceShell } from "@/components/workspace-shell";
 import type {
   ConfiguracionEditorialItem,
   UpdateConfiguracionEditorialInput,
@@ -17,12 +18,6 @@ type ConfiguracionFormState = Record<
   keyof UpdateConfiguracionEditorialInput,
   string
 >;
-
-type ActionOutcome = {
-  title: string;
-  detail: string;
-  tone: "success" | "danger";
-};
 
 const POST_ONLY_FORMAT_RULE =
   "Usar post para piezas estaticas de feed. No proponer carousel/carrousel salvo que el pedido manual lo pida explicitamente.";
@@ -182,27 +177,15 @@ export function ConfiguracionEditorialPanel({
   }
 
   return (
-    <main className="cabina-shell">
-      <section className="cabina-topbar config-topbar">
-        <AppTabs />
-        <div className="cabina-heading config-heading">
-          <div>
-            <p className="eyebrow">Editorial system</p>
-            <h1>Settings</h1>
-          </div>
-          <div className="config-heading-meta">
-            <span>Updated {formatUpdatedAt(config.updatedAt)}</span>
-          </div>
-        </div>
-      </section>
+    <WorkspaceShell title="Settings">
 
       <form className="config-form" onSubmit={handleSave}>
         <section className="panel config-panel">
           <div className="panel-head">
-            <div>
-              <p className="eyebrow">General</p>
-              <h2>Global rules</h2>
-            </div>
+            <h2>Global rules</h2>
+            <span className="workspace-meta">
+              Updated <time dateTime={config.updatedAt}>{formatUpdatedAt(config.updatedAt)}</time>
+            </span>
           </div>
           <div className="config-field-grid">
             <label className="client-field config-field-large">
@@ -242,10 +225,7 @@ export function ConfiguracionEditorialPanel({
         <div className="config-agent-grid">
           <section className="panel config-panel">
             <div className="panel-head">
-              <div>
-                <p className="eyebrow">Planner</p>
-                <h2>Planning</h2>
-              </div>
+              <h2>Planning</h2>
             </div>
             <div className="config-field-stack">
               <label className="client-field">
@@ -280,6 +260,7 @@ export function ConfiguracionEditorialPanel({
                 <label className="config-switch">
                   <input
                     type="checkbox"
+                    aria-label="Allow carousels in the feed"
                     checked={inferCarouselEnabled(form.plannerCriterioFormato)}
                     onChange={(event) =>
                       updateCarouselEnabled(event.target.checked)
@@ -316,10 +297,7 @@ export function ConfiguracionEditorialPanel({
 
           <section className="panel config-panel">
             <div className="panel-head">
-              <div>
-                <p className="eyebrow">Writer</p>
-                <h2>Draft and caption</h2>
-              </div>
+              <h2>Draft and caption</h2>
             </div>
             <div className="config-field-stack">
               <label className="client-field">
@@ -358,10 +336,7 @@ export function ConfiguracionEditorialPanel({
 
           <section className="panel config-panel">
             <div className="panel-head">
-              <div>
-                <p className="eyebrow">Story Adapter</p>
-                <h2>Stories</h2>
-              </div>
+              <h2>Stories</h2>
             </div>
             <div className="config-field-stack">
               <label className="client-field">
@@ -389,34 +364,27 @@ export function ConfiguracionEditorialPanel({
           </section>
         </div>
 
-        <section className="config-actions">
-          <button
-            className="mini-action"
-            type="button"
-            disabled={actionBusy === "save"}
-            onClick={restoreDefaults}
-          >
-            Restore defaults
-          </button>
-          <button
-            className="action-button"
-            type="submit"
-            disabled={!requiredFieldsComplete || actionBusy === "save"}
-          >
-            {actionBusy === "save" ? "Saving..." : "Save settings"}
-          </button>
-        </section>
-      </form>
-
-      {actionOutcome ? (
-        <aside className={`console-console tone-${actionOutcome.tone}`}>
-          <div className="console-head">
-            <p className="eyebrow">Latest action</p>
-            <strong>{actionOutcome.title}</strong>
+        <div className="config-footer workspace-dock">
+          <ActionFeedback outcome={actionOutcome} />
+          <div className="config-actions">
+            <button
+              className="mini-action"
+              type="button"
+              disabled={actionBusy === "save"}
+              onClick={restoreDefaults}
+            >
+              Restore defaults
+            </button>
+            <button
+              className="action-button"
+              type="submit"
+              disabled={!requiredFieldsComplete || actionBusy === "save"}
+            >
+              {actionBusy === "save" ? "Saving..." : "Save settings"}
+            </button>
           </div>
-          <pre>{actionOutcome.detail}</pre>
-        </aside>
-      ) : null}
-    </main>
+        </div>
+      </form>
+    </WorkspaceShell>
   );
 }

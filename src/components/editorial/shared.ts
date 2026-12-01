@@ -19,12 +19,6 @@ export type EditorialCabinaProps = {
   completedPeriods: PendingReviewPeriodItem[];
 };
 
-export type ActionOutcome = {
-  title: string;
-  detail: string;
-  tone: "neutral" | "success" | "danger";
-};
-
 export type RegenerationField = "draft" | "caption" | "historias";
 
 export type RebuildOperationEditField =

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
-import { AppTabs } from "@/components/app-tabs";
+import { ActionFeedback, type ActionOutcome } from "@/components/action-feedback";
+import { WorkspaceShell } from "@/components/workspace-shell";
 import {
   clientGuidelinesError,
   readClientGuidelines,
@@ -22,12 +23,6 @@ type ClienteFichaProps = {
   initialPiezas: PiezaContenidoListItem[];
   initialRubros: RubroListItem[];
   initialPeriodoId: number | null;
-};
-
-type ActionOutcome = {
-  title: string;
-  detail: string;
-  tone: "success" | "danger";
 };
 
 const NEW_RUBRO_VALUE = "__new_rubro__";
@@ -59,14 +54,6 @@ function truncate(value: string | null | undefined, max = 140) {
   }
 
   return `${value.slice(0, max).trim()}...`;
-}
-
-function summarizePayload(payload: unknown) {
-  try {
-    return JSON.stringify(payload, null, 2);
-  } catch {
-    return String(payload);
-  }
 }
 
 export function ClienteFicha({
@@ -472,41 +459,19 @@ export function ClienteFicha({
   }
 
   return (
-    <main className="cabina-shell">
-      <section className="cabina-topbar client-detail-topbar">
-        <AppTabs />
-        <div className="cabina-heading client-detail-heading">
-          <div>
-            <p className="eyebrow">Client profile</p>
-            <h1>{cliente.nombre}</h1>
-            <div className="client-detail-tags">
-              <span>{formatRubroLabel(cliente.rubro.rubro)}</span>
-              <span>{cliente.activo ? "Active" : "Inactive"}</span>
-              <span>{selectedPlanLabel}</span>
-              <span>{selectedPeriodoLabel}</span>
-            </div>
-          </div>
-          <div className="client-detail-actions">
-            <div className="clients-stat-strip" aria-label="Client overview">
-              <article className="clients-stat-card">
-                <strong>{planes.length}</strong>
-                <span>plans</span>
-              </article>
-              <article className="clients-stat-card">
-                <strong>{periodos.length}</strong>
-                <span>periods</span>
-              </article>
-              <article className="clients-stat-card">
-                <strong>{piezas.length}</strong>
-                <span>pieces</span>
-              </article>
-            </div>
-            <Link href="/clientes" className="mini-action client-detail-back">
-              Back
-            </Link>
-          </div>
+    <WorkspaceShell title={cliente.nombre}>
+      <div className="workspace-toolbar client-context">
+        <Link href="/clientes" className="workspace-back-link">
+          <span aria-hidden="true">← </span>All clients
+        </Link>
+        <div className="client-context-meta">
+          <span>{formatRubroLabel(cliente.rubro.rubro)}</span>
+          <span className={`client-status${cliente.activo ? " client-status-active" : ""}`}>
+            {cliente.activo ? "Active" : "Inactive"}
+          </span>
         </div>
-      </section>
+      </div>
+      <ActionFeedback outcome={actionOutcome} />
 
       <section className="client-detail-grid">
         <div className="client-detail-main">
@@ -1239,15 +1204,6 @@ export function ClienteFicha({
         </div>
       </section>
 
-      {actionOutcome ? (
-        <aside className={`console-console tone-${actionOutcome.tone}`}>
-          <div className="console-head">
-            <p className="eyebrow">Latest action</p>
-            <strong>{actionOutcome.title}</strong>
-          </div>
-          <pre>{actionOutcome.detail}</pre>
-        </aside>
-      ) : null}
-    </main>
+    </WorkspaceShell>
   );
 }

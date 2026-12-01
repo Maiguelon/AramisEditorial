@@ -1,6 +1,5 @@
 "use client";
 
-import { AppTabs } from "@/components/app-tabs";
 import { PendingTaskWorkspace } from "@/components/editorial/pending-task-workspace";
 import { ReviewOverview } from "@/components/editorial/review-overview";
 import {
@@ -10,20 +9,13 @@ import {
   type EditorialCabinaProps,
 } from "@/components/editorial/shared";
 import { useEditorialCabinaController } from "@/components/editorial/use-editorial-cabina-controller";
+import { WorkspaceShell } from "@/components/workspace-shell";
 
 export function EditorialCabina(props: EditorialCabinaProps) {
   const controller = useEditorialCabinaController(props);
 
   return (
-    <main className="cabina-shell editorial-shell">
-      <header className="editorial-topbar">
-        <div className="editorial-heading">
-          <span>Aramis</span>
-          <h1>Editorial Cockpit</h1>
-        </div>
-        <AppTabs />
-      </header>
-
+    <WorkspaceShell title="Editorial Cockpit">
       <div className="editorial-layout">
         <ReviewOverview
           pendingPeriods={controller.pendingPeriods}
@@ -174,6 +166,6 @@ export function EditorialCabina(props: EditorialCabinaProps) {
           }}
         />
       </div>
-    </main>
+    </WorkspaceShell>
   );
 }

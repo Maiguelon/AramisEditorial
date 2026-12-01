@@ -1,12 +1,14 @@
-import type { ActionOutcome } from "./shared";
+export type ActionOutcome = {
+  title: string;
+  detail: string;
+  tone: "neutral" | "success" | "danger";
+};
 
-type ActionOutcomeConsoleProps = {
+type ActionFeedbackProps = {
   outcome: ActionOutcome | null;
 };
 
-export function ActionOutcomeConsole({
-  outcome,
-}: ActionOutcomeConsoleProps) {
+export function ActionFeedback({ outcome }: ActionFeedbackProps) {
   return (
     <div className="workspace-feedback" role="status" aria-atomic="true">
       {outcome && (

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 
-import { AppTabs } from "@/components/app-tabs";
+import { ActionFeedback, type ActionOutcome } from "@/components/action-feedback";
+import { WorkspaceShell } from "@/components/workspace-shell";
 import {
   clientGuidelinesError,
   readClientGuidelines,
@@ -17,12 +18,6 @@ type ClientesHubProps = {
   initialClientes: ClienteListItem[];
   initialPlanes: PlanComercialListItem[];
   initialRubros: RubroListItem[];
-};
-
-type ActionOutcome = {
-  title: string;
-  detail: string;
-  tone: "success" | "danger";
 };
 
 const NEW_RUBRO_VALUE = "__new_rubro__";
@@ -41,14 +36,6 @@ function truncate(value: string | null | undefined, max = 130) {
   }
 
   return `${value.slice(0, max).trim()}...`;
-}
-
-function summarizePayload(payload: unknown) {
-  try {
-    return JSON.stringify(payload, null, 2);
-  } catch {
-    return String(payload);
-  }
 }
 
 export function ClientesHub({
@@ -238,49 +225,24 @@ export function ClientesHub({
   }
 
   return (
-    <main className="cabina-shell">
-      <section className="cabina-topbar clients-topbar">
-        <AppTabs />
-        <div className="cabina-heading clients-heading">
-          <div>
-            <p className="eyebrow">Client directory</p>
-            <h1>Clients</h1>
-          </div>
-          <div className="clients-heading-actions">
-            <div className="clients-stat-strip" aria-label="Client overview">
-              <article className="clients-stat-card">
-                <strong>{clientes.length}</strong>
-                <span>total</span>
-              </article>
-              <article className="clients-stat-card">
-                <strong>{activeClientes}</strong>
-                <span>active</span>
-              </article>
-              <article className="clients-stat-card">
-                <strong>{inactiveClientes}</strong>
-                <span>inactive</span>
-              </article>
-              <article className="clients-stat-card">
-                <strong>{activePlanes}</strong>
-                <span>plans</span>
-              </article>
-            </div>
-            <button
-              className="mini-action mini-action-primary clients-new-action"
-              type="button"
-              onClick={() => setShowCreateForm((current) => !current)}
-            >
-              {showCreateForm ? "Close form" : "New client"}
-            </button>
-          </div>
-        </div>
-      </section>
+    <WorkspaceShell title="Clients">
+      <div className="workspace-toolbar">
+        <p>{activeClientes} active · {inactiveClientes} inactive · {activePlanes} active plans</p>
+        <button
+          className="mini-action mini-action-primary"
+          type="button"
+          aria-expanded={showCreateForm}
+          onClick={() => setShowCreateForm((current) => !current)}
+        >
+          {showCreateForm ? "Close form" : "New client"}
+        </button>
+      </div>
+      <ActionFeedback outcome={actionOutcome} />
 
       {showCreateForm ? (
-        <section className="panel">
+        <section className="panel client-form-card">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Add client</p>
               <h2>New client</h2>
             </div>
           </div>
@@ -474,20 +436,19 @@ export function ClientesHub({
 
       <section className="panel">
         <div className="panel-head">
-          <div>
-            <p className="eyebrow">Directory</p>
-            <h2>Clients</h2>
-          </div>
+          <h2>Directory</h2>
           <div className="clients-list-tools" aria-label="Client filters">
             <input
               className="period-filter-field"
               type="search"
+              aria-label="Search clients or industries"
               placeholder="Search clients or industries"
               value={clientQuery}
               onChange={(event) => setClientQuery(event.target.value)}
             />
             <select
               className="period-filter-field clients-rubro-filter"
+              aria-label="Filter by industry"
               value={clientRubroFilter}
               onChange={(event) => setClientRubroFilter(event.target.value)}
             >
@@ -500,6 +461,7 @@ export function ClientesHub({
             </select>
             <select
               className="period-filter-field clients-status-filter"
+              aria-label="Filter by status"
               value={clientStatusFilter}
               onChange={(event) =>
                 setClientStatusFilter(
@@ -513,7 +475,7 @@ export function ClientesHub({
             </select>
           </div>
         </div>
-        <div className="client-list">
+        <div className={`client-list${shouldGroupByRubro ? " client-list-grouped" : ""}`}>
           {(shouldGroupByRubro
             ? groupedClientes
             : [{ rubro: "", clientes: filteredClientes }]
@@ -568,11 +530,7 @@ export function ClientesHub({
                           )}
                         </p>
                       </div>
-                      <div
-                        className={`client-row-bottom${
-                          shouldGroupByRubro ? " client-row-bottom-compact" : ""
-                        }`}
-                      >
+                      <div className="client-row-bottom">
                         {shouldGroupByRubro ? null : (
                           <span className="pill pill-muted">
                             {formatRubroLabel(cliente.rubro.rubro)}
@@ -606,15 +564,6 @@ export function ClientesHub({
         </div>
       </section>
 
-      {actionOutcome ? (
-        <aside className={`console-console tone-${actionOutcome.tone}`}>
-          <div className="console-head">
-            <p className="eyebrow">Latest action</p>
-            <strong>{actionOutcome.title}</strong>
-          </div>
-          <pre>{actionOutcome.detail}</pre>
-        </aside>
-      ) : null}
-    </main>
+    </WorkspaceShell>
   );
 }
