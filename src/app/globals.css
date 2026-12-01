@@ -1744,6 +1744,11 @@ button.review-period-card:hover {
   background: var(--sage);
 }
 
+.config-switch input:focus-visible + .config-switch-track {
+  outline: 2px solid var(--workspace-accent);
+  outline-offset: 2px;
+}
+
 .config-switch input:checked + .config-switch-track .config-switch-thumb {
   transform: translateX(24px);
 }
@@ -2218,6 +2223,52 @@ body:has(.workspace-shell) {
   gap: 8px;
 }
 
+.client-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.client-view-switch [aria-pressed="true"] {
+  border-color: #b87d64;
+  background: #f1e5db;
+  color: var(--workspace-accent);
+}
+
+.client-period-content .panel-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.client-period-content .period-filter-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.client-period-content .client-piece-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+
+.client-period-content .piece-card {
+  padding: 12px;
+  border-radius: 9px;
+}
+
+.client-period-content .piece-card p {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.client-period-content .pill {
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+
 .workspace-shell :is(button, select, input, textarea, summary, a):focus-visible {
   outline: 2px solid var(--workspace-accent);
   outline-offset: 2px;
@@ -2364,6 +2415,69 @@ body:has(.workspace-shell) {
 .workspace-empty {
   margin-bottom: 18px;
   color: var(--text-soft);
+}
+
+.period-plan {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.period-plan h3 {
+  color: var(--text-soft);
+  font-size: 0.84rem;
+}
+
+.period-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  gap: 6px;
+  list-style: none;
+}
+
+.period-plan-piece {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbf8f3;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.period-plan-piece:hover {
+  border-color: var(--line-strong);
+  background: #f6eee6;
+}
+
+.period-plan-piece[aria-pressed="true"] {
+  border-color: #b87d64;
+  background: #f1e5db;
+  box-shadow: inset 0 -2px var(--workspace-accent);
+}
+
+.period-plan-piece-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--text-soft);
+  font-size: 0.71rem;
+}
+
+.period-plan-piece strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  line-height: 1.28;
 }
 
 .pending-workspace-head {
@@ -2750,6 +2864,10 @@ body:has(.workspace-shell) {
 
   .client-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .client-period-content .panel-head {
+    align-items: stretch;
   }
 
   .workspace-shell :is(.review-summary-head, .workspace-period-header, .field-label-row) {

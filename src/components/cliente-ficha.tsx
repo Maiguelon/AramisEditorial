@@ -72,6 +72,8 @@ export function ClienteFicha({
     initialPeriodoId,
   );
   const [piezas, setPiezas] = useState(initialPiezas);
+  const [detailView, setDetailView] = useState<"profile" | "content">("profile");
+  const periodContentButton = useRef<HTMLButtonElement>(null);
   const [piecesLoading, setPiecesLoading] = useState(false);
   const [piecesLoadError, setPiecesLoadError] = useState<string | null>(null);
   const piecesRequest = useRef<AbortController | null>(null);
@@ -95,10 +97,6 @@ export function ClienteFicha({
   const selectedPlanLabel = selectedPlan
     ? `${selectedPlan.cantidadPosts} posts / ${selectedPlan.cantidadReels} reels`
     : "No plan";
-  const selectedPeriodoLabel = selectedPeriodo
-    ? formatDate(selectedPeriodo.fechaInicio)
-    : "No period";
-
   const [infoForm, setInfoForm] = useState({
     nombre: initialCliente.nombre,
     rubro: initialCliente.rubro.rubro,
@@ -193,6 +191,16 @@ export function ClienteFicha({
         setPiecesLoading(false);
       }
     }
+  }
+
+  function openPeriodContent(periodoId: number) {
+    setDetailView("content");
+    if (periodoId === selectedPeriodoId && !piecesLoadError) return;
+
+    setSelectedPeriodoId(periodoId);
+    setRetroPieceForm((current) => ({ ...current, idPeriodo: String(periodoId) }));
+    setActionOutcome(null);
+    void refreshPieces(periodoId);
   }
 
   async function handleUpdateCliente(event: FormEvent<HTMLFormElement>) {
@@ -357,6 +365,7 @@ export function ClienteFicha({
 
       await refreshPeriodos();
       setSelectedPeriodoId(result.idPeriodo);
+      setDetailView("content");
       setRetroPieceForm((current) => ({
         ...current,
         idPeriodo: String(result.idPeriodo),
@@ -428,6 +437,7 @@ export function ClienteFicha({
       );
 
       setSelectedPeriodoId(idPeriodo);
+      setDetailView("content");
       setRetroPieceForm({
         idPeriodo: String(idPeriodo),
         tipoPieza: "post",
@@ -475,10 +485,29 @@ export function ClienteFicha({
 
       <section className="client-detail-grid">
         <div className="client-detail-main">
-          <section className="panel client-panel-compact">
+          <div className="client-view-switch" role="group" aria-label="Client view">
+            <button
+              className="mini-action"
+              type="button"
+              aria-pressed={detailView === "profile"}
+              onClick={() => setDetailView("profile")}
+            >
+              Profile
+            </button>
+            <button
+              ref={periodContentButton}
+              className="mini-action"
+              type="button"
+              aria-pressed={detailView === "content"}
+              onClick={() => setDetailView("content")}
+            >
+              Period content
+            </button>
+          </div>
+          <section className="panel client-panel-compact" hidden={detailView !== "profile"}>
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Client details</p>
+
                 <h2>Information and guidelines</h2>
               </div>
             </div>
@@ -703,13 +732,78 @@ export function ClienteFicha({
             </form>
           </section>
 
+          <section className="panel client-panel-compact client-period-content" hidden={detailView !== "content"}>
+            <div className="panel-head">
+              <h2>Content in the selected period</h2>
+              {periodos.length > 0 && (
+                <select
+                  className="period-filter-field"
+                  aria-label="Period for client content"
+                  value={selectedPeriodo?.idPeriodo ?? ""}
+                  onChange={(event) => openPeriodContent(Number(event.target.value))}
+                >
+                  {periodos.map((period) => (
+                    <option key={period.idPeriodo} value={period.idPeriodo}>
+                      {formatDate(period.fechaInicio)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="piece-list client-piece-list">
+              {piezas.map((pieza) => (
+                <article key={pieza.idPieza} className="piece-card">
+                  <div className="piece-topline">
+                    <span className={`pill pill-${pieza.tipoPieza}`}>
+                      {pieza.tipoPieza}
+                    </span>
+                    <span className="pill pill-muted">{formatStatusLabel(pieza.estado.estado)}</span>
+                    <span className="piece-date">
+                      {formatDate(pieza.fechaPlanificada)}
+                    </span>
+                  </div>
+                  <h3>{pieza.tituloTrabajo}</h3>
+                  <p>{truncate(pieza.briefIndicaciones, 150)}</p>
+                  <div className="piece-meta">
+                    <span>Draft: {pieza.draft ? "Yes" : "No"}</span>
+                    <span>Caption: {pieza.caption ? "Yes" : "No"}</span>
+                    <span>Stories: {pieza.historias ? "Yes" : "No"}</span>
+                  </div>
+                </article>
+              ))}
+              {piecesLoadError ? (
+                <div className="empty-state" role="alert">
+                  <strong>Could not load content.</strong>
+                  <p>{piecesLoadError}</p>
+                  {selectedPeriodo ? (
+                    <button
+                      className="mini-action"
+                      type="button"
+                      onClick={() => void refreshPieces(selectedPeriodo.idPeriodo)}
+                    >
+                      Retry
+                    </button>
+                  ) : null}
+                </div>
+              ) : piecesLoading ? (
+                <div className="empty-state" role="status">
+                  <strong>Loading content...</strong>
+                </div>
+              ) : piezas.length === 0 ? (
+                <div className="empty-state">
+                  <strong>No content yet.</strong>
+                  <p>Use the existing content form to add content to this period.</p>
+                </div>
+              ) : null}
+            </div>
+          </section>
         </div>
 
         <aside className="client-detail-side">
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Operations</p>
+
                 <h2>Service plan</h2>
               </div>
               <button
@@ -826,7 +920,7 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Get started</p>
+
                 <h2>Editorial period</h2>
               </div>
               <div className="client-panel-actions">
@@ -932,22 +1026,16 @@ export function ClienteFicha({
                         ? " client-card-selected"
                         : ""
                     }`}
+                    aria-pressed={selectedPeriodoId === periodo.idPeriodo}
                     onClick={() => {
-                      setSelectedPeriodoId(periodo.idPeriodo);
-                      setRetroPieceForm((current) => ({
-                        ...current,
-                        idPeriodo: String(periodo.idPeriodo),
-                      }));
-                      void refreshPieces(periodo.idPeriodo);
+                      openPeriodContent(periodo.idPeriodo);
+                      periodContentButton.current?.focus();
                     }}
                   >
                     <div className="piece-topline">
                       <span className="pill pill-muted">{formatStatusLabel(periodo.estado.estado)}</span>
-                      <span className="piece-date">
-                        {formatDate(periodo.fechaInicio)}
-                      </span>
                     </div>
-                    <h3>Period #{periodo.idPeriodo}</h3>
+                    <h3>{formatDate(periodo.fechaInicio)}</h3>
                     <p>{truncate(periodo.observaciones, 110)}</p>
                   </button>
                 ))}
@@ -958,7 +1046,7 @@ export function ClienteFicha({
           <section className="panel client-panel-compact">
             <div className="panel-head">
               <div>
-                <p className="eyebrow">Manual entry</p>
+
                 <h2>Existing content</h2>
               </div>
               <button
@@ -1147,63 +1235,6 @@ export function ClienteFicha({
           </section>
         </aside>
       </section>
-
-      <section className="panel client-panel-compact">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">Review</p>
-            <h2>Content in the selected period</h2>
-          </div>
-          <span className="toolbar-meta">{selectedPeriodoLabel}</span>
-        </div>
-        <div className="piece-list client-piece-list">
-          {piezas.map((pieza) => (
-            <article key={pieza.idPieza} className="piece-card">
-              <div className="piece-topline">
-                <span className={`pill pill-${pieza.tipoPieza}`}>
-                  {pieza.tipoPieza}
-                </span>
-                <span className="pill pill-muted">{formatStatusLabel(pieza.estado.estado)}</span>
-                <span className="piece-date">
-                  {formatDate(pieza.fechaPlanificada)}
-                </span>
-              </div>
-              <h3>{pieza.tituloTrabajo}</h3>
-              <p>{truncate(pieza.briefIndicaciones, 150)}</p>
-              <div className="piece-meta">
-                <span>Draft: {pieza.draft ? "Yes" : "No"}</span>
-                <span>Caption: {pieza.caption ? "Yes" : "No"}</span>
-                <span>Stories: {pieza.historias ? "Yes" : "No"}</span>
-              </div>
-            </article>
-          ))}
-          {piecesLoadError ? (
-            <div className="empty-state" role="alert">
-              <strong>Could not load content.</strong>
-              <p>{piecesLoadError}</p>
-              {selectedPeriodo ? (
-                <button
-                  className="mini-action"
-                  type="button"
-                  onClick={() => void refreshPieces(selectedPeriodo.idPeriodo)}
-                >
-                  Retry
-                </button>
-              ) : null}
-            </div>
-          ) : piecesLoading ? (
-            <div className="empty-state" role="status">
-              <strong>Loading content...</strong>
-            </div>
-          ) : piezas.length === 0 ? (
-            <div className="empty-state">
-              <strong>No content yet.</strong>
-              <p>Use the existing content form to add content to this period.</p>
-            </div>
-          ) : null}
-        </div>
-      </section>
-
     </WorkspaceShell>
   );
 }

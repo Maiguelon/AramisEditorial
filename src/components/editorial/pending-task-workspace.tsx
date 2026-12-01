@@ -135,6 +135,12 @@ function buildPieceLabels(
   );
 }
 
+const planDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
 function isEditablePlanPieceOperation(operation: RebuildProposalOperationItem) {
   return operation.action === "create_piece" || operation.action === "update_piece";
 }
@@ -504,6 +510,35 @@ export function PendingTaskWorkspace({
           </div>
         ) : null}
       </div>
+
+      {selectedPeriodTasks.length > 0 && !rebuildComposerOpen && (
+        <section className="period-plan" aria-labelledby="period-plan-heading">
+          <h3 id="period-plan-heading">Plan pieces</h3>
+          <ul className="period-plan-grid">
+            {selectedPeriodTasks.map((task) => (
+              <li key={task.idPieza}>
+                <button
+                  type="button"
+                  className="period-plan-piece"
+                  aria-pressed={task.idPieza === selectedTask?.idPieza}
+                  title={task.tituloTrabajo}
+                  onClick={() => onSelectTaskById(task.idPieza)}
+                >
+                  <span className="period-plan-piece-meta">
+                    <span>{selectedTaskLabels.get(task.idPieza)}</span>
+                    {task.fechaPlanificada && (
+                      <time dateTime={task.fechaPlanificada}>
+                        {planDate.format(new Date(task.fechaPlanificada))}
+                      </time>
+                    )}
+                  </span>
+                  <strong>{task.tituloTrabajo}</strong>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {selectedTask && !rebuildComposerOpen ? (
         <div className="pending-workspace-head">

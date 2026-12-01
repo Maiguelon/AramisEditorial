@@ -66,6 +66,11 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   assert.equal(await switcher.inputValue(), String(addedPiece.idPieza));
   assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
   assert.equal(await switcher.locator("option").count(), 2);
+  const plan = page.getByRole("region", { name: "Plan pieces" });
+  const originalTile = plan.getByRole("button").filter({ hasText: initialPiece.tituloTrabajo });
+  const addedTile = plan.getByRole("button").filter({ hasText: addedPiece.tituloTrabajo });
+  assert.equal(await plan.getByRole("button").count(), 2);
+  assert.equal(await addedTile.getAttribute("aria-pressed"), "true");
   await page.getByText("Plan saved with generation errors", { exact: true }).waitFor();
   await page.getByText(generationError, { exact: false }).waitFor();
 
@@ -75,7 +80,9 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   assert.equal(await title.inputValue(), addedPiece.tituloTrabajo);
 
   const draft = page.getByPlaceholder("Draft", { exact: true });
-  await switcher.selectOption(String(initialPiece.idPieza));
+  await originalTile.click();
+  assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
+  assert.equal(await originalTile.getAttribute("aria-pressed"), "true");
   const firstDraft = await draft.inputValue();
   await switcher.selectOption(String(addedPiece.idPieza));
 
@@ -123,4 +130,24 @@ test("cockpit selects new pieces and keeps delayed content on the right piece", 
   await page.getByText("Approved internally", { exact: true }).waitFor();
   assert.equal(await switcher.inputValue(), String(initialPiece.idPieza));
   assert.equal(await archivedPeriod.getAttribute("aria-current"), "true");
+
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("link", { name: "Clients", exact: true }).click();
+  await page.getByRole("link", { name: /Brava Estetica/ }).click();
+  await page.getByRole("heading", { name: "Brava Estetica", level: 1 }).waitFor();
+  await page.getByRole("button", { name: "Period content", exact: true }).click();
+  const periodPicker = page.getByRole("combobox", { name: "Period for client content" });
+  const olderPeriod = await periodPicker.getByRole("option", { name: /Mar 01, 2026/ }).getAttribute("value");
+  assert.ok(olderPeriod);
+  const olderPieces = await app.request(`/api/piezas-contenido?idPeriodo=${olderPeriod}`);
+  assert.ok(olderPieces.length > 0);
+  await periodPicker.selectOption(olderPeriod);
+  await page.getByRole("heading", { name: olderPieces[0].tituloTrabajo, exact: true }).waitFor();
+
+  await navigation.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+  const voice = page.getByRole("textbox", { name: "Brand voice", exact: true });
+  await voice.fill("Use short direct sentences in this test.");
+  await page.getByRole("button", { name: "Save settings", exact: true }).click();
+  await page.getByText("Settings saved", { exact: true }).waitFor();
 });
